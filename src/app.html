@@ -657,6 +657,23 @@
       </div>
 
       <div class="card settings-group">
+        <h3>Sync &amp; iPad Widget (Scriptable)</h3>
+        <div class="form-row" style="margin-bottom: 8px;">
+          <span class="timestamp" id="sync-status-label">Checking iCloud Drive…</span>
+          <span class="timestamp" id="sync-path-label" style="word-break: break-all;"></span>
+        </div>
+        <div class="hint-box" style="margin-top: 0; margin-bottom: 10px;">
+          <strong>iPad setup (free, no Xcode):</strong><br/>
+          1. Install <strong>Scriptable</strong> from the iPad App Store.<br/>
+          2. In Scriptable Settings → <strong>File Bookmarks</strong>, add <code>iCloud Drive/FrenchPhraseWidget</code> named <code>FrenchPhraseWidget</code>.<br/>
+          3. Import <code>FrenchPhraseWidget-iPad.js</code> from that folder and add the Scriptable widget to your iPad Home Screen.
+        </div>
+        <div class="actions" style="margin-top: 0;">
+          <button class="btn" id="btn-open-sync">Open iCloud Folder</button>
+        </div>
+      </div>
+
+      <div class="card settings-group">
         <h3>Diagnostics &amp; Crash Logs</h3>
         <div class="form-row" style="margin-bottom: 6px;">
           <span class="timestamp" id="settings-version">French Phrase Companion</span>
@@ -1012,6 +1029,12 @@
       }
       document.getElementById("settings-version").textContent = verText;
     }
+    if (state.sync) {
+      document.getElementById("sync-status-label").textContent = state.sync.active
+        ? "iCloud Drive Sync: Active"
+        : "iCloud Drive Sync: Local Only (iCloud Drive not found)";
+      document.getElementById("sync-path-label").textContent = state.sync.dataDir || "";
+    }
   }
 
   // Incoming events from JXA
@@ -1156,6 +1179,10 @@
 
   document.getElementById("btn-open-logs").onclick = function() {
     sendToApp("openLogsFolder");
+  };
+
+  document.getElementById("btn-open-sync").onclick = function() {
+    sendToApp("openSyncFolder");
   };
 
   // Forward unexpected frontend errors to the native app log

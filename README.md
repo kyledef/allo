@@ -54,6 +54,15 @@ launchctl bootout gui/$(id -u)/com.kyledefreitas.FrenchPhraseWidget
   - **No-key fallback**: click **Open in Gemini ↗** anytime to copy a tailored Montreal & parent–daughter prompt and open Gemini in your browser.
 - **Settings**: Gemini API key & model selector, voice switcher (**Amélie `fr_CA`** / **Thomas `fr_FR`**), rotation speed, desktop vs. floating mode, Reset Position, and **Diagnostics & Crash Logs**.
 
+## iCloud Sync & iPad Widget (Scriptable)
+
+Shared data (`phrases.json`, `history.json`, `custom_phrases.json`, `favorites.json`) and the iPad widget script (`FrenchPhraseWidget-iPad.js`) automatically sync via **`iCloud Drive/FrenchPhraseWidget`**. Window position, voice, and Gemini API keys stay local per Mac.
+
+To put the widget on your iPad (free, no Xcode required):
+1. Install **Scriptable** from the iPad App Store.
+2. In Scriptable **Settings → File Bookmarks → +**, select `iCloud Drive/FrenchPhraseWidget` and name it **`FrenchPhraseWidget`**.
+3. Open `FrenchPhraseWidget-iPad.js` from that folder in Scriptable (import/share it into Scriptable), then add a **Scriptable** widget to your iPad Home Screen and pick `FrenchPhraseWidget`.
+
 ## Local Data & Logs
 
 Stored in `~/Library/Application Support/FrenchPhraseWidget/`:

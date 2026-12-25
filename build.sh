@@ -106,6 +106,7 @@ chmod +x "$MACOS_DIR/FrenchPhraseWidget"
 cp "$PROJECT_DIR/src/widget.js" "$RESOURCES_DIR/widget.js"
 cp "$PROJECT_DIR/src/app.html" "$RESOURCES_DIR/app.html"
 cp "$PROJECT_DIR/phrases.json" "$RESOURCES_DIR/phrases.json"
+cp "$PROJECT_DIR/ipad/FrenchPhraseWidget.js" "$RESOURCES_DIR/FrenchPhraseWidget-iPad.js"
 printf '{"version":"%s","buildDate":"%s"}\n' "$APP_VERSION" "$BUILD_DATE" > "$RESOURCES_DIR/version.json"
 
 plutil -lint "$CONTENTS_DIR/Info.plist"

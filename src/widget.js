@@ -74,9 +74,13 @@ function run(argv) {
   var logsDir = appSupportDir + "/logs";
   var logFilePath = logsDir + "/app.log";
   var prefsPath = appSupportDir + "/prefs.json";
-  var historyPath = appSupportDir + "/history.json";
-  var customPhrasesPath = appSupportDir + "/custom_phrases.json";
-  var favoritesPath = appSupportDir + "/favorites.json";
+  var iCloudRoot = homeDir + "/Library/Mobile Documents/com~apple~CloudDocs";
+  var iCloudAvailable = Boolean(fileManager.fileExistsAtPath($(iCloudRoot)));
+  var syncActive = iCloudAvailable;
+  var dataDir = syncActive ? (iCloudRoot + "/FrenchPhraseWidget") : appSupportDir;
+  var historyPath = dataDir + "/history.json";
+  var customPhrasesPath = dataDir + "/custom_phrases.json";
+  var favoritesPath = dataDir + "/favorites.json";
 
   function logEvent(level, event, details) {
     if (selfTest) return;
@@ -230,6 +234,42 @@ function run(argv) {
   }
 
   var prefs = loadPrefs();
+
+  function setupICloudSync() {
+    if (selfTest || !syncActive) return;
+    try {
+      ensureDir(dataDir);
+      var syncFiles = ["history.json", "custom_phrases.json", "favorites.json"];
+      for (var i = 0; i < syncFiles.length; i++) {
+        var name = syncFiles[i];
+        var localP = appSupportDir + "/" + name;
+        var cloudP = dataDir + "/" + name;
+        if (fileManager.fileExistsAtPath($(localP)) && !fileManager.fileExistsAtPath($(cloudP))) {
+          fileManager.copyItemAtPathToPathError($(localP), $(cloudP), $());
+        }
+      }
+      // Keep bundled phrases.json and iPad Scriptable widget updated in iCloud Drive
+      var cloudPhrases = dataDir + "/phrases.json";
+      if (fileManager.fileExistsAtPath($(phrasesPath))) {
+        var srcPhrases = readTextFile(phrasesPath);
+        if (srcPhrases) {
+          writeTextFile(cloudPhrases, srcPhrases, false);
+        }
+      }
+      var bundledIpad = resourcesDir + "/FrenchPhraseWidget-iPad.js";
+      var cloudIpad = dataDir + "/FrenchPhraseWidget-iPad.js";
+      if (fileManager.fileExistsAtPath($(bundledIpad))) {
+        var srcIpad = readTextFile(bundledIpad);
+        if (srcIpad) {
+          writeTextFile(cloudIpad, srcIpad, false);
+        }
+      }
+    } catch (e) {
+      logEvent("WARN", "icloud_sync_setup_failed", String(e.message || e));
+    }
+  }
+  setupICloudSync();
+
   var history = selfTest ? [] : readJsonArray(historyPath);
   var customPhrases = selfTest ? [] : readJsonArray(customPhrasesPath);
   var favorites = selfTest ? [] : readJsonArray(favoritesPath);
@@ -727,7 +767,11 @@ function run(argv) {
       hasApiKey: Boolean(prefs.geminiApiKey && prefs.geminiApiKey.length > 0),
       activeTab: tabOverride || null,
       appVersion: appVersionInfo.version,
-      buildDate: appVersionInfo.buildDate
+      buildDate: appVersionInfo.buildDate,
+      sync: {
+        active: syncActive,
+        dataDir: dataDir
+      }
     };
   }
 
@@ -1079,6 +1123,11 @@ function run(argv) {
         ensureDir(logsDir);
         $.NSWorkspace.sharedWorkspace.openFile($(logsDir));
         break;
+
+      case "openSyncFolder":
+        ensureDir(dataDir);
+        $.NSWorkspace.sharedWorkspace.openFile($(dataDir));
+        break;
     }
   }
 
@@ -1117,6 +1166,15 @@ function run(argv) {
           safeCall("openLogsFolder", function () {
             ensureDir(logsDir);
             $.NSWorkspace.sharedWorkspace.openFile($(logsDir));
+          });
+        }
+      },
+      "openSyncFolder:": {
+        types: ["void", ["id"]],
+        implementation: function () {
+          safeCall("openSyncFolder", function () {
+            ensureDir(dataDir);
+            $.NSWorkspace.sharedWorkspace.openFile($(dataDir));
           });
         }
       },
@@ -1453,6 +1511,9 @@ function run(argv) {
 
     addMenuItem(menu, "Edit Phrases…", "openPhrasesFile:");
     addMenuItem(menu, "Reload Phrases", "reloadPhrases:");
+    if (syncActive) {
+      addMenuItem(menu, "Open iCloud Sync Folder…", "openSyncFolder:");
+    }
     addMenuItem(menu, "Open Logs Folder…", "openLogsFolder:");
     menu.addItem($.NSMenuItem.separatorItem);
 
@@ -1517,6 +1578,7 @@ function run(argv) {
       hasMainMenu: !app.mainMenu.isNil(),
       hasWebView: webView !== null && !webView.isNil(),
       htmlLoaded: htmlLoaded,
+      iCloudAvailable: iCloudAvailable,
       menusDistinct: statusItem.menu !== effectView.menu
     }, null, 2);
   }
@@ -1526,7 +1588,8 @@ function run(argv) {
     buildDate: appVersionInfo.buildDate,
     voice: prefs.voice,
     phraseCount: builtInPhrases.length,
-    customCount: customPhrases.length
+    customCount: customPhrases.length,
+    syncActive: syncActive
   });
   renderPhrase(pickNextPhrase(), false, true);
   panel.orderFrontRegardless;
