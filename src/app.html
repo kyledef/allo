@@ -976,8 +976,17 @@
             <input type="text" id="setting-refresh-times" placeholder="08:00, 12:30, 17:30" />
           </div>
         </div>
+        <div class="form-row" style="margin-top:8px;">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="setting-notify-refresh" /> Notify me when the phrase rotates
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="setting-notify-sound" /> Play notification sound
+          </label>
+        </div>
         <div class="actions">
           <button class="btn primary" id="btn-save-widget">Save Widget Settings</button>
+          <button class="btn" id="btn-test-notify">Test Notification</button>
           <button class="btn" id="btn-reset-pos">Reset Widget Position</button>
         </div>
       </div>
@@ -1622,6 +1631,8 @@
     document.getElementById("setting-active-hours").checked = Boolean(state.prefs.activeHoursEnabled);
     document.getElementById("setting-active-start").value = state.prefs.activeStart || "07:00";
     document.getElementById("setting-active-end").value = state.prefs.activeEnd || "21:00";
+    document.getElementById("setting-notify-refresh").checked = state.prefs.notifyOnRefresh !== false;
+    document.getElementById("setting-notify-sound").checked = Boolean(state.prefs.notifySound);
     document.getElementById("setting-refresh-times").value = Array.isArray(state.prefs.refreshTimes)
       ? state.prefs.refreshTimes.join(", ")
       : "08:00, 12:30, 17:30";
@@ -2003,8 +2014,13 @@
       refreshTimes: rawTimes.length ? rawTimes : ["08:00"],
       activeHoursEnabled: document.getElementById("setting-active-hours").checked,
       activeStart: document.getElementById("setting-active-start").value.trim() || "07:00",
-      activeEnd: document.getElementById("setting-active-end").value.trim() || "21:00"
+      activeEnd: document.getElementById("setting-active-end").value.trim() || "21:00",
+      notifyOnRefresh: document.getElementById("setting-notify-refresh").checked,
+      notifySound: document.getElementById("setting-notify-sound").checked
     });
+  };
+  document.getElementById("btn-test-notify").onclick = function() {
+    sendToApp("testNotification");
   };
   document.getElementById("btn-reset-pos").onclick = function() {
     sendToApp("resetPosition");

@@ -410,6 +410,8 @@ function run(argv) {
       activeHoursEnabled: false,
       activeStart: "07:00",
       activeEnd: "21:00",
+      notifyOnRefresh: true,
+      notifySound: false,
       voice: "Amélie",
       llmProvider: "auto",
       autoFallbackMigrated: true,
@@ -459,6 +461,8 @@ function run(argv) {
         activeHoursEnabled: typeof p.activeHoursEnabled === "boolean" ? p.activeHoursEnabled : defaults.activeHoursEnabled,
         activeStart: (typeof p.activeStart === "string" && /^\d{2}:\d{2}$/.test(p.activeStart)) ? p.activeStart : defaults.activeStart,
         activeEnd: (typeof p.activeEnd === "string" && /^\d{2}:\d{2}$/.test(p.activeEnd)) ? p.activeEnd : defaults.activeEnd,
+        notifyOnRefresh: typeof p.notifyOnRefresh === "boolean" ? p.notifyOnRefresh : defaults.notifyOnRefresh,
+        notifySound: typeof p.notifySound === "boolean" ? p.notifySound : defaults.notifySound,
         voice: typeof p.voice === "string" && p.voice.trim() ? p.voice.trim() : defaults.voice,
         llmProvider: providerVal,
         autoFallbackMigrated: migrated,
@@ -1196,6 +1200,8 @@ function run(argv) {
         activeHoursEnabled: prefs.activeHoursEnabled,
         activeStart: prefs.activeStart,
         activeEnd: prefs.activeEnd,
+        notifyOnRefresh: prefs.notifyOnRefresh,
+        notifySound: prefs.notifySound,
         voice: prefs.voice,
         llmProvider: prefs.llmProvider,
         ollamaUrl: prefs.ollamaUrl,
@@ -1759,6 +1765,12 @@ function run(argv) {
         if (typeof payload.activeEnd === "string" && /^\d{2}:\d{2}$/.test(payload.activeEnd)) {
           prefs.activeEnd = payload.activeEnd;
         }
+        if (typeof payload.notifyOnRefresh === "boolean") {
+          prefs.notifyOnRefresh = payload.notifyOnRefresh;
+        }
+        if (typeof payload.notifySound === "boolean") {
+          prefs.notifySound = payload.notifySound;
+        }
         scheduleTimer();
         syncMenuStates();
         savePrefs();
@@ -1801,6 +1813,11 @@ function run(argv) {
 
       case "voteFeedback":
         setFeedbackVote(payload);
+        break;
+
+      case "testNotification":
+        sendPhraseNotification(currentPhrase, true);
+        sendEventToWebView({ type: "toast", message: "Test notification sent" });
         break;
 
       case "resetTelemetry":
@@ -2276,6 +2293,26 @@ function run(argv) {
 
   var lastRefreshMs = Date.now();
   var firedSlotsToday = { date: localDateKey(new Date()), slots: [] };
+  var stdApp = Application.currentApplication();
+  stdApp.includeStandardAdditions = true;
+
+  function sendPhraseNotification(phrase, force) {
+    if (selfTest || !phrase) return;
+    if (!force && !prefs.notifyOnRefresh) return;
+    try {
+      var opts = {
+        withTitle: "🇫🇷 " + (phrase.category || "French Phrase"),
+        subtitle: phrase.french
+      };
+      if (prefs.notifySound) {
+        opts.soundName = "Pop";
+      }
+      stdApp.displayNotification(phrase.phonetic + " — " + phrase.english, opts);
+      logEvent("INFO", "notification_sent", { id: phrase.id, force: Boolean(force) });
+    } catch (e) {
+      logEvent("WARN", "notification_failed", String((e && e.message) || e));
+    }
+  }
 
   function checkRefreshSchedule() {
     var mode = prefs.refreshMode || "interval";
@@ -2294,7 +2331,9 @@ function run(argv) {
       var mins = Math.max(1, Number(prefs.intervalMinutes || 30));
       if (Date.now() - lastRefreshMs >= mins * 60 * 1000) {
         lastRefreshMs = Date.now();
-        renderPhrase(pickNextPhrase(), true, true);
+        var nextP = pickNextPhrase();
+        renderPhrase(nextP, true, true);
+        sendPhraseNotification(nextP, false);
       }
       return;
     }
@@ -2310,7 +2349,9 @@ function run(argv) {
     if (slots.indexOf(hhmm) !== -1 && firedSlotsToday.slots.indexOf(hhmm) === -1) {
       firedSlotsToday.slots.push(hhmm);
       lastRefreshMs = Date.now();
-      renderPhrase(pickNextPhrase(), true, true);
+      var slotP = pickNextPhrase();
+      renderPhrase(slotP, true, true);
+      sendPhraseNotification(slotP, false);
     }
   }
 
