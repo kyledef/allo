@@ -73,14 +73,15 @@ function run(argv) {
   // ---- File helpers (UTF-8 safe via NSString) ----
   var fileManager = $.NSFileManager.defaultManager;
   var homeDir = ObjC.unwrap($.NSHomeDirectory());
-  var appSupportDir = homeDir + "/Library/Application Support/FrenchPhraseWidget";
+  var appSupportDir = homeDir + "/Library/Application Support/Allo";
   var logsDir = appSupportDir + "/logs";
   var logFilePath = logsDir + "/app.log";
   var prefsPath = appSupportDir + "/prefs.json";
   var iCloudRoot = homeDir + "/Library/Mobile Documents/com~apple~CloudDocs";
   var iCloudAvailable = Boolean(fileManager.fileExistsAtPath($(iCloudRoot)));
   var syncActive = iCloudAvailable;
-  var dataDir = syncActive ? (iCloudRoot + "/FrenchPhraseWidget") : appSupportDir;
+  var dataDir = syncActive ? (iCloudRoot + "/Allo") : appSupportDir;
+  var oldICloudDir = iCloudRoot + "/FrenchPhraseWidget";
   var historyPath = dataDir + "/history.json";
   var customPhrasesPath = dataDir + "/custom_phrases.json";
   var favoritesPath = dataDir + "/favorites.json";
@@ -484,13 +485,18 @@ function run(argv) {
     var syncT0 = Date.now();
     try {
       ensureDir(dataDir);
-      var syncFiles = ["history.json", "custom_phrases.json", "favorites.json"];
+      var syncFiles = ["history.json", "custom_phrases.json", "favorites.json", "usage.json", "tracker.json", "feedback.json"];
       for (var i = 0; i < syncFiles.length; i++) {
         var name = syncFiles[i];
+        var oldCloudP = oldICloudDir + "/" + name;
         var localP = appSupportDir + "/" + name;
         var cloudP = dataDir + "/" + name;
-        if (fileManager.fileExistsAtPath($(localP)) && !fileManager.fileExistsAtPath($(cloudP))) {
-          fileManager.copyItemAtPathToPathError($(localP), $(cloudP), $());
+        if (!fileManager.fileExistsAtPath($(cloudP))) {
+          if (fileManager.fileExistsAtPath($(oldCloudP))) {
+            fileManager.copyItemAtPathToPathError($(oldCloudP), $(cloudP), $());
+          } else if (fileManager.fileExistsAtPath($(localP))) {
+            fileManager.copyItemAtPathToPathError($(localP), $(cloudP), $());
+          }
         }
       }
       // Keep bundled phrases.json and iPad Scriptable widget updated in iCloud Drive
@@ -501,8 +507,8 @@ function run(argv) {
           writeTextFile(cloudPhrases, srcPhrases, false);
         }
       }
-      var bundledIpad = resourcesDir + "/FrenchPhraseWidget-iPad.js";
-      var cloudIpad = dataDir + "/FrenchPhraseWidget-iPad.js";
+      var bundledIpad = resourcesDir + "/Allo-iPad.js";
+      var cloudIpad = dataDir + "/Allo-iPad.js";
       if (fileManager.fileExistsAtPath($(bundledIpad))) {
         var srcIpad = readTextFile(bundledIpad);
         if (srcIpad) {
@@ -1254,7 +1260,7 @@ function run(argv) {
       $.NSBackingStoreBuffered,
       false
     );
-    companionWindow.title = $("French Phrase Companion");
+    companionWindow.title = $("Allo");
     companionWindow.minSize = $.NSMakeSize(600, 480);
     companionWindow.releasedWhenClosed = false;
     companionWindow.delegate = controller;
@@ -2415,10 +2421,10 @@ function run(argv) {
   }
 
   function createMenu() {
-    var menu = $.NSMenu.alloc.initWithTitle($("French Phrase Widget"));
+    var menu = $.NSMenu.alloc.initWithTitle($("Allo"));
     menu.autoenablesItems = false;
 
-    addMenuItem(menu, "Open French Companion", "openFullApp:");
+    addMenuItem(menu, "Open Allo", "openFullApp:");
     menu.addItem($.NSMenuItem.separatorItem);
 
     addMenuItem(menu, "Next Phrase", "nextPhrase:");
@@ -2460,7 +2466,7 @@ function run(argv) {
     verItem.enabled = false;
     menu.addItem(verItem);
 
-    addMenuItem(menu, "Quit French Phrase Widget", "quitApp:");
+    addMenuItem(menu, "Quit Allo", "quitApp:");
     return menu;
   }
 
@@ -2484,7 +2490,7 @@ function run(argv) {
     } else {
       statusBtn.title = $("FR");
     }
-    statusBtn.toolTip = $("French Phrase Widget");
+    statusBtn.toolTip = $("Allo");
   }
   statusItem.menu = statusMenu;
 

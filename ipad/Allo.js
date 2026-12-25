@@ -2,7 +2,7 @@
 // These must be at the very top of the file. Do not edit.
 // icon-color: blue; icon-glyph: comments;
 
-// French Phrase Companion — iPad / iPhone Scriptable Widget
+// Allo — iPad / iPhone Scriptable Widget
 // Syncs automatically with your Mac via iCloud Drive/FrenchPhraseWidget
 //
 // One-time setup in Scriptable:
@@ -11,7 +11,7 @@
 // 3. Name the bookmark exactly: FrenchPhraseWidget
 // 4. Add a Scriptable widget to your iPad Home Screen and pick this script.
 
-const BOOKMARK_NAME = "FrenchPhraseWidget";
+const BOOKMARK_NAME = "Allo";
 
 const FALLBACK_PHRASES = [
   {

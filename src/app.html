@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>French Phrase Companion</title>
+<title>Allo</title>
 <style>
   :root {
     --bg: #f5f5f7;
@@ -634,7 +634,7 @@
   <header class="topbar">
     <div class="brand">
       <span class="flag">🇫🇷</span>
-      <span>French Companion</span>
+      <span>Allo</span>
       <span class="sub">Montreal &amp; Immersion<span id="brand-version"></span></span>
     </div>
     <nav class="tabs" role="tablist">
@@ -1000,8 +1000,8 @@
         <div class="hint-box" style="margin-top: 0; margin-bottom: 10px;">
           <strong>iPad setup (free, no Xcode):</strong><br/>
           1. Install <strong>Scriptable</strong> from the iPad App Store.<br/>
-          2. In Scriptable Settings → <strong>File Bookmarks</strong>, add <code>iCloud Drive/FrenchPhraseWidget</code> named <code>FrenchPhraseWidget</code>.<br/>
-          3. Import <code>FrenchPhraseWidget-iPad.js</code> from that folder and add the Scriptable widget to your iPad Home Screen.
+          2. In Scriptable Settings → <strong>File Bookmarks</strong>, add <code>iCloud Drive/Allo</code> named <code>Allo</code>.<br/>
+          3. Import <code>Allo-iPad.js</code> from that folder and add the Scriptable widget to your iPad Home Screen.
         </div>
         <div class="actions" style="margin-top: 0;">
           <button class="btn" id="btn-open-sync">Open iCloud Folder</button>
@@ -1011,12 +1011,12 @@
       <div class="card settings-group">
         <h3>Diagnostics &amp; Crash Logs</h3>
         <div class="form-row" style="margin-bottom: 6px;">
-          <span class="timestamp" id="settings-version">French Phrase Companion</span>
+          <span class="timestamp" id="settings-version">Allo</span>
         </div>
         <div class="form-row" style="margin-bottom: 0;">
           <span class="timestamp">
             App logs and archived macOS crash reports are saved to
-            <code>~/Library/Application Support/FrenchPhraseWidget/logs/</code>.
+            <code>~/Library/Application Support/Allo/logs/</code>.
           </span>
         </div>
         <div class="actions">
@@ -1644,7 +1644,7 @@
 
     if (state.appVersion) {
       document.getElementById("brand-version").textContent = " · v" + state.appVersion;
-      var verText = "French Phrase Companion v" + state.appVersion;
+      var verText = "Allo v" + state.appVersion;
       if (state.buildDate) verText += " (built " + state.buildDate + ")";
       document.getElementById("settings-version").textContent = verText;
     }

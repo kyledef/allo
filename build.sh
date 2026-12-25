@@ -2,14 +2,14 @@
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
-APP_DIR="$PROJECT_DIR/FrenchPhraseWidget.app"
+APP_DIR="$PROJECT_DIR/Allo.app"
 CONTENTS_DIR="$APP_DIR/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
 APP_VERSION="$(tr -d '[:space:]' < "$PROJECT_DIR/VERSION")"
 BUILD_DATE="$(date -u +%Y-%m-%d)"
 
-rm -rf "$APP_DIR"
+rm -rf "$APP_DIR" "$PROJECT_DIR/FrenchPhraseWidget.app"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 
 cat > "$CONTENTS_DIR/Info.plist" <<PLIST
@@ -18,13 +18,13 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleExecutable</key>
-  <string>FrenchPhraseWidget</string>
+  <string>Allo</string>
   <key>CFBundleIdentifier</key>
-  <string>com.kyledefreitas.FrenchPhraseWidget</string>
+  <string>com.kyledefreitas.Allo</string>
   <key>CFBundleName</key>
-  <string>French Phrase Widget</string>
+  <string>Allo</string>
   <key>CFBundleDisplayName</key>
-  <string>French Phrase Widget</string>
+  <string>Allo</string>
   <key>CFBundleVersion</key>
   <string>${APP_VERSION}</string>
   <key>CFBundleShortVersionString</key>
@@ -39,15 +39,23 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
 </plist>
 PLIST
 
-cat > "$MACOS_DIR/FrenchPhraseWidget" <<'LAUNCHER'
+cat > "$MACOS_DIR/Allo" <<'LAUNCHER'
 #!/bin/zsh
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 RES_DIR="$SCRIPT_DIR/../Resources"
-SUPPORT_DIR="$HOME/Library/Application Support/FrenchPhraseWidget"
+SUPPORT_DIR="$HOME/Library/Application Support/Allo"
+OLD_SUPPORT_DIR="$HOME/Library/Application Support/FrenchPhraseWidget"
 LOGS_DIR="$SUPPORT_DIR/logs"
 APP_LOG="$LOGS_DIR/app.log"
 CRASH_LOG="$LOGS_DIR/crash.log"
 PID_FILE="$SUPPORT_DIR/widget.pid"
+
+# Seamless one-time migration from FrenchPhraseWidget -> Allo
+if [[ ! -d "$SUPPORT_DIR" ]] && [[ -d "$OLD_SUPPORT_DIR" ]]; then
+  mkdir -p "$SUPPORT_DIR"
+  [[ -f "$OLD_SUPPORT_DIR/prefs.json" ]] && cp "$OLD_SUPPORT_DIR/prefs.json" "$SUPPORT_DIR/prefs.json" && chmod 600 "$SUPPORT_DIR/prefs.json"
+  [[ -f "$OLD_SUPPORT_DIR/telemetry.json" ]] && cp "$OLD_SUPPORT_DIR/telemetry.json" "$SUPPORT_DIR/telemetry.json"
+fi
 
 mkdir -p "$SUPPORT_DIR" "$LOGS_DIR"
 
@@ -62,7 +70,7 @@ fi
 # Stop any prior instance cleanly
 if [[ -f "$PID_FILE" ]]; then
   OLD_PID="$(cat "$PID_FILE" 2>/dev/null || true)"
-  if [[ -n "$OLD_PID" ]] && ps -p "$OLD_PID" -o command= 2>/dev/null | grep -q "FrenchPhraseWidget"; then
+  if [[ -n "$OLD_PID" ]] && ps -p "$OLD_PID" -o command= 2>/dev/null | grep -q "Allo"; then
     kill "$OLD_PID" 2>/dev/null || true
     sleep 0.3
   fi
@@ -102,18 +110,18 @@ fi
 exit $EXIT_CODE
 LAUNCHER
 
-chmod +x "$MACOS_DIR/FrenchPhraseWidget"
+chmod +x "$MACOS_DIR/Allo"
 cp "$PROJECT_DIR/src/widget.js" "$RESOURCES_DIR/widget.js"
 cp "$PROJECT_DIR/src/app.html" "$RESOURCES_DIR/app.html"
 cp "$PROJECT_DIR/phrases.json" "$RESOURCES_DIR/phrases.json"
-cp "$PROJECT_DIR/ipad/FrenchPhraseWidget.js" "$RESOURCES_DIR/FrenchPhraseWidget-iPad.js"
+cp "$PROJECT_DIR/ipad/Allo.js" "$RESOURCES_DIR/Allo-iPad.js"
 printf '{"version":"%s","buildDate":"%s"}\n' "$APP_VERSION" "$BUILD_DATE" > "$RESOURCES_DIR/version.json"
 
 plutil -lint "$CONTENTS_DIR/Info.plist"
 echo "Built $APP_DIR (v$APP_VERSION)"
 
 if [[ "${1:-}" == "--install" ]]; then
-  rm -rf "/Applications/FrenchPhraseWidget.app"
-  cp -R "$APP_DIR" "/Applications/FrenchPhraseWidget.app"
-  echo "Installed to /Applications/FrenchPhraseWidget.app"
+  rm -rf "/Applications/Allo.app" "/Applications/FrenchPhraseWidget.app"
+  cp -R "$APP_DIR" "/Applications/Allo.app"
+  echo "Installed to /Applications/Allo.app"
 fi
