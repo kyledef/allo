@@ -1,0 +1,1536 @@
+ObjC.import("Cocoa");
+ObjC.import("CoreGraphics");
+ObjC.import("QuartzCore");
+ObjC.import("Foundation");
+ObjC.import("WebKit");
+
+function run(argv) {
+  var args = [];
+  if (argv && argv.length) {
+    for (var i = 0; i < argv.length; i++) {
+      args.push(String(argv[i]));
+    }
+  }
+
+  var selfTest = args.indexOf("--self-test") !== -1;
+  var pathArgs = [];
+  for (var j = 0; j < args.length; j++) {
+    if (args[j] !== "--self-test") {
+      pathArgs.push(args[j]);
+    }
+  }
+
+  var phrasesPath = pathArgs[0] || "./phrases.json";
+  var resourcesDir = phrasesPath.substring(0, phrasesPath.lastIndexOf("/")) || ".";
+  var appHtmlPath = pathArgs[1] || (resourcesDir + "/app.html");
+  var versionJsonPath = resourcesDir + "/version.json";
+
+  // ---- Layout constants ----
+  var CARD_WIDTH = 356;
+  var PAD_X = 20;
+  var PAD_TOP = 18;
+  var PAD_BOTTOM = 18;
+  var CONTENT_WIDTH = CARD_WIDTH - PAD_X * 2; // 316
+  var HEADER_HEIGHT = 24;
+  var GAP_HEADER_TO_FRENCH = 10;
+  var GAP_FRENCH_TO_PHONETIC = 6;
+  var GAP_PHONETIC_TO_DIVIDER = 12;
+  var DIVIDER_HEIGHT = 1;
+  var GAP_DIVIDER_TO_ENGLISH = 10;
+  var MIN_CARD_HEIGHT = 168;
+  var DEFAULT_INSET = 28;
+  var MAX_HISTORY = 150;
+  var INTERVAL_OPTIONS = [
+    { label: "Every 5 minutes", minutes: 5 },
+    { label: "Every 15 minutes", minutes: 15 },
+    { label: "Every 30 minutes", minutes: 30 },
+    { label: "Every hour", minutes: 60 },
+    { label: "Manual only", minutes: 0 }
+  ];
+
+  // ---- App setup ----
+  var app = $.NSApplication.sharedApplication;
+  app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
+
+  // Minimal Edit mainMenu so Cmd+C / Cmd+V / Cmd+A work inside WKWebView inputs
+  var mainMenu = $.NSMenu.alloc.initWithTitle($("Main"));
+  var editMenuItem = $.NSMenuItem.alloc.initWithTitleActionKeyEquivalent($("Edit"), null, $(""));
+  var editMenu = $.NSMenu.alloc.initWithTitle($("Edit"));
+  editMenu.addItem($.NSMenuItem.alloc.initWithTitleActionKeyEquivalent($("Undo"), "undo:", $("z")));
+  editMenu.addItem($.NSMenuItem.alloc.initWithTitleActionKeyEquivalent($("Redo"), "redo:", $("Z")));
+  editMenu.addItem($.NSMenuItem.separatorItem);
+  editMenu.addItem($.NSMenuItem.alloc.initWithTitleActionKeyEquivalent($("Cut"), "cut:", $("x")));
+  editMenu.addItem($.NSMenuItem.alloc.initWithTitleActionKeyEquivalent($("Copy"), "copy:", $("c")));
+  editMenu.addItem($.NSMenuItem.alloc.initWithTitleActionKeyEquivalent($("Paste"), "paste:", $("v")));
+  editMenu.addItem($.NSMenuItem.alloc.initWithTitleActionKeyEquivalent($("Select All"), "selectAll:", $("a")));
+  editMenuItem.submenu = editMenu;
+  mainMenu.addItem(editMenuItem);
+  app.mainMenu = mainMenu;
+
+  // ---- File helpers (UTF-8 safe via NSString) ----
+  var fileManager = $.NSFileManager.defaultManager;
+  var homeDir = ObjC.unwrap($.NSHomeDirectory());
+  var appSupportDir = homeDir + "/Library/Application Support/FrenchPhraseWidget";
+  var logsDir = appSupportDir + "/logs";
+  var logFilePath = logsDir + "/app.log";
+  var prefsPath = appSupportDir + "/prefs.json";
+  var historyPath = appSupportDir + "/history.json";
+  var customPhrasesPath = appSupportDir + "/custom_phrases.json";
+  var favoritesPath = appSupportDir + "/favorites.json";
+
+  function logEvent(level, event, details) {
+    if (selfTest) return;
+    try {
+      ensureDir(logsDir);
+      var detailStr = "";
+      if (details !== undefined && details !== null) {
+        if (typeof details === "string") {
+          detailStr = details;
+        } else {
+          detailStr = JSON.stringify(details);
+        }
+        detailStr = detailStr.replace(/"geminiApiKey"\s*:\s*"[^"]*"/g, '"geminiApiKey":"[REDACTED]"');
+      }
+      var line =
+        "[" + new Date().toISOString() + "] [" + level + "] " + event +
+        (detailStr ? " | " + detailStr : "") + "\n";
+      var data = $.NSString.stringWithString($(line)).dataUsingEncoding($.NSUTF8StringEncoding);
+      if (!fileManager.fileExistsAtPath($(logFilePath))) {
+        fileManager.createFileAtPathContentsAttributes($(logFilePath), data, $({}));
+      } else {
+        var fh = $.NSFileHandle.fileHandleForWritingAtPath($(logFilePath));
+        if (fh && !fh.isNil()) {
+          fh.seekToEndOfFile;
+          fh.writeData(data);
+          fh.closeFile;
+        }
+      }
+    } catch (e) {}
+  }
+
+  function safeCall(label, fn) {
+    try {
+      return fn();
+    } catch (e) {
+      logEvent("ERROR", label, {
+        message: String((e && e.message) || e),
+        stack: String((e && e.stack) || "")
+      });
+    }
+  }
+
+  function ensureDir(path) {
+    fileManager.createDirectoryAtPathWithIntermediateDirectoriesAttributesError(
+      $(path),
+      true,
+      $({}),
+      $()
+    );
+  }
+
+  function readTextFile(path) {
+    var str = $.NSString.stringWithContentsOfFileEncodingError(
+      $(path),
+      $.NSUTF8StringEncoding,
+      $()
+    );
+    if (!str || str.isNil()) {
+      return null;
+    }
+    return ObjC.unwrap(str);
+  }
+
+  function writeTextFile(path, text, chmod600) {
+    ensureDir(appSupportDir);
+    var nsText = $.NSString.stringWithString($(text));
+    var ok = Boolean(
+      nsText.writeToFileAtomicallyEncodingError(
+        $(path),
+        true,
+        $.NSUTF8StringEncoding,
+        $()
+      )
+    );
+    if (ok && chmod600) {
+      try {
+        fileManager.setAttributesOfItemAtPathError(
+          $({ NSFilePosixPermissions: 0o600 }),
+          $(path),
+          $()
+        );
+      } catch (e) {
+        // Non-fatal
+      }
+    }
+    return ok;
+  }
+
+  function readJsonArray(path) {
+    var raw = readTextFile(path);
+    if (!raw) return [];
+    try {
+      var parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function getVisibleScreenFrame() {
+    var screen = $.NSScreen.mainScreen;
+    if (!screen || screen.isNil()) {
+      var screens = $.NSScreen.screens;
+      if (screens && !screens.isNil() && screens.count > 0) {
+        screen = screens.objectAtIndex(0);
+      }
+    }
+    if (screen && !screen.isNil()) {
+      return screen.visibleFrame;
+    }
+    return $.NSMakeRect(0, 0, 1440, 900);
+  }
+
+  function defaultPrefs() {
+    var vf = getVisibleScreenFrame();
+    return {
+      x: Math.round(vf.origin.x + vf.size.width - CARD_WIDTH - DEFAULT_INSET),
+      topY: Math.round(vf.origin.y + vf.size.height - DEFAULT_INSET),
+      floating: false,
+      intervalMinutes: 30,
+      voice: "Amélie",
+      geminiApiKey: "",
+      geminiModel: "gemini-2.5-flash"
+    };
+  }
+
+  function loadPrefs() {
+    var defaults = defaultPrefs();
+    var raw = readTextFile(prefsPath);
+    if (!raw) return defaults;
+    try {
+      var p = JSON.parse(raw);
+      return {
+        x: typeof p.x === "number" && isFinite(p.x) ? p.x : defaults.x,
+        topY: typeof p.topY === "number" && isFinite(p.topY) ? p.topY : defaults.topY,
+        floating: typeof p.floating === "boolean" ? p.floating : defaults.floating,
+        intervalMinutes:
+          typeof p.intervalMinutes === "number" && p.intervalMinutes >= 0 && isFinite(p.intervalMinutes)
+            ? p.intervalMinutes
+            : defaults.intervalMinutes,
+        voice: typeof p.voice === "string" && p.voice.trim() ? p.voice.trim() : defaults.voice,
+        geminiApiKey: typeof p.geminiApiKey === "string" ? p.geminiApiKey.trim() : "",
+        geminiModel:
+          typeof p.geminiModel === "string" && p.geminiModel.trim()
+            ? p.geminiModel.trim()
+            : defaults.geminiModel
+      };
+    } catch (e) {
+      return defaults;
+    }
+  }
+
+  var prefs = loadPrefs();
+  var history = selfTest ? [] : readJsonArray(historyPath);
+  var customPhrases = selfTest ? [] : readJsonArray(customPhrasesPath);
+  var favorites = selfTest ? [] : readJsonArray(favoritesPath);
+
+  function savePrefs() {
+    if (selfTest) return;
+    try {
+      writeTextFile(prefsPath, JSON.stringify(prefs, null, 2), true);
+    } catch (e) {}
+  }
+
+  function saveHistory() {
+    if (selfTest) return;
+    try {
+      writeTextFile(historyPath, JSON.stringify(history, null, 2), false);
+    } catch (e) {}
+  }
+
+  function saveCustomPhrases() {
+    if (selfTest) return;
+    try {
+      writeTextFile(customPhrasesPath, JSON.stringify(customPhrases, null, 2), false);
+    } catch (e) {}
+  }
+
+  function saveFavorites() {
+    if (selfTest) return;
+    try {
+      writeTextFile(favoritesPath, JSON.stringify(favorites, null, 2), false);
+    } catch (e) {}
+  }
+
+  // ---- Phrase loading & shuffle-bag randomization ----
+  function validatePhrasesArray(arr) {
+    if (!Array.isArray(arr) || arr.length === 0) {
+      throw new Error("phrases.json must be a non-empty JSON array");
+    }
+    var valid = [];
+    for (var idx = 0; idx < arr.length; idx++) {
+      var item = arr[idx];
+      if (
+        !item ||
+        typeof item.id !== "string" || !item.id.trim() ||
+        typeof item.french !== "string" || !item.french.trim() ||
+        typeof item.phonetic !== "string" || !item.phonetic.trim() ||
+        typeof item.english !== "string" || !item.english.trim() ||
+        typeof item.category !== "string" || !item.category.trim() ||
+        typeof item.note !== "string" || !item.note.trim()
+      ) {
+        throw new Error("Invalid phrase entry at index " + idx);
+      }
+      valid.push({
+        id: item.id.trim(),
+        french: item.french.trim(),
+        phonetic: item.phonetic.trim(),
+        english: item.english.trim(),
+        category: item.category.trim(),
+        note: item.note.trim()
+      });
+    }
+    return valid;
+  }
+
+  function loadPhrasesFromDisk() {
+    var raw = readTextFile(phrasesPath);
+    if (!raw) {
+      throw new Error("Unable to read phrases file: " + phrasesPath);
+    }
+    return validatePhrasesArray(JSON.parse(raw));
+  }
+
+  var builtInPhrases = loadPhrasesFromDisk();
+  var appVersionInfo = { version: "2.1.0", buildDate: "" };
+  try {
+    var rawVer = readTextFile(versionJsonPath);
+    if (rawVer) {
+      var parsedVer = JSON.parse(rawVer);
+      if (parsedVer && typeof parsedVer.version === "string") {
+        appVersionInfo.version = parsedVer.version;
+      }
+      if (parsedVer && typeof parsedVer.buildDate === "string") {
+        appVersionInfo.buildDate = parsedVer.buildDate;
+      }
+    }
+  } catch (e) {}
+  var shuffleQueue = [];
+  var lastPhraseId = null;
+  var currentPhrase = builtInPhrases[0];
+
+  function allPhrases() {
+    return customPhrases.concat(builtInPhrases);
+  }
+
+  function findPhraseById(id) {
+    var deck = allPhrases();
+    for (var i = 0; i < deck.length; i++) {
+      if (deck[i].id === id) return deck[i];
+    }
+    return null;
+  }
+
+  function refillShuffleQueue() {
+    var deck = allPhrases();
+    var ids = [];
+    for (var i = 0; i < deck.length; i++) {
+      ids.push(deck[i].id);
+    }
+    for (var k = ids.length - 1; k > 0; k--) {
+      var r = Math.floor(Math.random() * (k + 1));
+      var tmp = ids[k];
+      ids[k] = ids[r];
+      ids[r] = tmp;
+    }
+    if (ids.length > 1 && ids[0] === lastPhraseId) {
+      var swap = ids[0];
+      ids[0] = ids[ids.length - 1];
+      ids[ids.length - 1] = swap;
+    }
+    shuffleQueue = ids;
+  }
+
+  function pickNextPhrase() {
+    var nextPhrase = null;
+    while (!nextPhrase) {
+      if (shuffleQueue.length === 0) {
+        refillShuffleQueue();
+      }
+      var nextId = shuffleQueue.shift();
+      nextPhrase = findPhraseById(nextId);
+      if (shuffleQueue.length === 0 && !nextPhrase) {
+        nextPhrase = allPhrases()[0];
+        break;
+      }
+    }
+    return nextPhrase;
+  }
+
+  function recordHistory(phrase) {
+    if (selfTest || !phrase) return;
+    if (history.length > 0 && history[0].id === phrase.id) {
+      return;
+    }
+    history.unshift({
+      id: phrase.id,
+      french: phrase.french,
+      phonetic: phrase.phonetic,
+      english: phrase.english,
+      category: phrase.category,
+      note: phrase.note || "",
+      shownAt: new Date().toISOString()
+    });
+    if (history.length > MAX_HISTORY) {
+      history = history.slice(0, MAX_HISTORY);
+    }
+    saveHistory();
+  }
+
+  // ---- Build Desktop NSPanel ----
+  var styleMask =
+    $.NSWindowStyleMaskBorderless | $.NSWindowStyleMaskNonactivatingPanel;
+  var initialFrame = $.NSMakeRect(prefs.x, prefs.topY - MIN_CARD_HEIGHT, CARD_WIDTH, MIN_CARD_HEIGHT);
+  var panel = $.NSPanel.alloc.initWithContentRectStyleMaskBackingDefer(
+    initialFrame,
+    styleMask,
+    $.NSBackingStoreBuffered,
+    false
+  );
+  panel.hidesOnDeactivate = false;
+  panel.opaque = false;
+  panel.backgroundColor = $.NSColor.clearColor;
+  panel.hasShadow = true;
+  panel.movableByWindowBackground = true;
+  panel.collectionBehavior =
+    $.NSWindowCollectionBehaviorCanJoinAllSpaces |
+    $.NSWindowCollectionBehaviorStationary |
+    $.NSWindowCollectionBehaviorIgnoresCycle;
+
+  function applyWindowLevel() {
+    if (prefs.floating) {
+      panel.level = $.NSFloatingWindowLevel;
+    } else {
+      panel.level = $.CGWindowLevelForKey($.kCGDesktopIconWindowLevelKey) + 1;
+    }
+  }
+  applyWindowLevel();
+
+  // ---- Visual effect frosted-glass card ----
+  var effectView = $.NSVisualEffectView.alloc.initWithFrame(
+    $.NSMakeRect(0, 0, CARD_WIDTH, MIN_CARD_HEIGHT)
+  );
+  effectView.material = $.NSVisualEffectMaterialPopover;
+  effectView.blendingMode = $.NSVisualEffectBlendingModeBehindWindow;
+  effectView.state = $.NSVisualEffectStateActive;
+  effectView.wantsLayer = true;
+  effectView.layer.cornerRadius = 22;
+  effectView.layer.masksToBounds = true;
+  effectView.layer.borderWidth = 0.75;
+  effectView.layer.setBorderColor($.CGColorCreateGenericGray(0.5, 0.28));
+  effectView.autoresizingMask = $.NSViewWidthSizable | $.NSViewHeightSizable;
+  panel.contentView = effectView;
+
+  // ---- Typography & colors ----
+  var headerFont = $.NSFont.systemFontOfSizeWeight(11, $.NSFontWeightSemibold);
+  var frenchFont = $.NSFont.systemFontOfSizeWeight(21, $.NSFontWeightSemibold);
+  var basePhoneticFont = $.NSFont.systemFontOfSizeWeight(13.5, $.NSFontWeightMedium);
+  var phoneticFont = $.NSFontManager.sharedFontManager.convertFontToHaveTrait(
+    basePhoneticFont,
+    $.NSItalicFontMask
+  );
+  var englishFont = $.NSFont.systemFontOfSizeWeight(14.5, $.NSFontWeightRegular);
+  var symbolConfig = $.NSImageSymbolConfiguration.configurationWithPointSizeWeight(
+    12.5,
+    $.NSFontWeightMedium
+  );
+
+  function makeIconButton(symbolName, tooltip) {
+    var btn = $.NSButton.alloc.initWithFrame($.NSMakeRect(0, 0, 26, 26));
+    btn.bordered = false;
+    btn.bezelStyle = $.NSBezelStyleRegularSquare;
+    btn.title = $("");
+    var img = $.NSImage.imageWithSystemSymbolNameAccessibilityDescription(
+      $(symbolName),
+      $(tooltip)
+    );
+    if (img && !img.isNil()) {
+      btn.image = img.imageWithSymbolConfiguration(symbolConfig);
+    }
+    btn.imagePosition = $.NSImageOnly;
+    btn.contentTintColor = $.NSColor.secondaryLabelColor;
+    btn.toolTip = $(tooltip);
+    effectView.addSubview(btn);
+    return btn;
+  }
+
+  // ---- Subviews ----
+  var headerLabel = $.NSTextField.labelWithString($("FRENCH"));
+  headerLabel.font = headerFont;
+  headerLabel.textColor = $.NSColor.secondaryLabelColor;
+  headerLabel.lineBreakMode = $.NSLineBreakByTruncatingTail;
+  effectView.addSubview(headerLabel);
+
+  var openAppBtn = makeIconButton("clock.arrow.circlepath", "Open History & Full App");
+  var speakBtn = makeIconButton("speaker.wave.2", "Listen in French");
+  var nextBtn = makeIconButton("arrow.clockwise", "Next phrase");
+
+  var frenchLabel = $.NSTextField.wrappingLabelWithString($(""));
+  frenchLabel.font = frenchFont;
+  frenchLabel.textColor = $.NSColor.labelColor;
+  frenchLabel.preferredMaxLayoutWidth = CONTENT_WIDTH;
+  effectView.addSubview(frenchLabel);
+
+  var phoneticLabel = $.NSTextField.wrappingLabelWithString($(""));
+  phoneticLabel.font = phoneticFont;
+  phoneticLabel.textColor = $.NSColor.systemBlueColor;
+  phoneticLabel.preferredMaxLayoutWidth = CONTENT_WIDTH;
+  effectView.addSubview(phoneticLabel);
+
+  var dividerView = $.NSBox.alloc.initWithFrame($.NSMakeRect(PAD_X, 0, CONTENT_WIDTH, DIVIDER_HEIGHT));
+  dividerView.boxType = $.NSBoxSeparator;
+  dividerView.alphaValue = 0.6;
+  effectView.addSubview(dividerView);
+
+  var englishLabel = $.NSTextField.wrappingLabelWithString($(""));
+  englishLabel.font = englishFont;
+  englishLabel.textColor = $.NSColor.labelColor.colorWithAlphaComponent(0.88);
+  englishLabel.preferredMaxLayoutWidth = CONTENT_WIDTH;
+  effectView.addSubview(englishLabel);
+
+  // ---- Layout & measurement ----
+  var isProgrammaticMove = false;
+
+  function measureLabelHeight(label, maxWidth) {
+    label.preferredMaxLayoutWidth = maxWidth;
+    var fitted = label.cell.cellSizeForBounds($.NSMakeRect(0, 0, maxWidth, 10000));
+    var h = Math.ceil(fitted.height);
+    if (h <= 0 || !isFinite(h)) {
+      var fs = label.fittingSize;
+      h = Math.ceil(fs.height);
+    }
+    return Math.max(16, h);
+  }
+
+  function clampFrameToScreen(x, topY, width, height) {
+    var vf = getVisibleScreenFrame();
+    var minX = vf.origin.x + 8;
+    var maxX = vf.origin.x + vf.size.width - width - 8;
+    var clampedX = Math.max(minX, Math.min(x, maxX));
+
+    var maxTopY = vf.origin.y + vf.size.height - 8;
+    var minTopY = vf.origin.y + height + 8;
+    var clampedTopY = Math.max(minTopY, Math.min(topY, maxTopY));
+
+    return {
+      x: Math.round(clampedX),
+      topY: Math.round(clampedTopY),
+      originY: Math.round(clampedTopY - height)
+    };
+  }
+
+  function renderPhrase(phrase, animateResize, shouldRecordHistory) {
+    currentPhrase = phrase;
+    lastPhraseId = phrase.id;
+
+    headerLabel.stringValue = $("🇫🇷  " + phrase.category.toUpperCase());
+    frenchLabel.stringValue = $(phrase.french);
+    phoneticLabel.stringValue = $(phrase.phonetic);
+    englishLabel.stringValue = $(phrase.english);
+
+    var frenchH = measureLabelHeight(frenchLabel, CONTENT_WIDTH);
+    var phoneticH = measureLabelHeight(phoneticLabel, CONTENT_WIDTH);
+    var englishH = measureLabelHeight(englishLabel, CONTENT_WIDTH);
+
+    var contentHeight =
+      PAD_TOP +
+      HEADER_HEIGHT +
+      GAP_HEADER_TO_FRENCH +
+      frenchH +
+      GAP_FRENCH_TO_PHONETIC +
+      phoneticH +
+      GAP_PHONETIC_TO_DIVIDER +
+      DIVIDER_HEIGHT +
+      GAP_DIVIDER_TO_ENGLISH +
+      englishH +
+      PAD_BOTTOM;
+
+    var cardH = Math.max(MIN_CARD_HEIGHT, contentHeight);
+    var extraY = Math.max(0, Math.floor((cardH - contentHeight) / 2));
+
+    var cursorTop = cardH - PAD_TOP - extraY;
+
+    // Header row (label + 3 compact icon buttons)
+    var headerBottom = cursorTop - HEADER_HEIGHT;
+    var btnSize = 24;
+    var btnGap = 2;
+    var btnY = headerBottom + Math.round((HEADER_HEIGHT - btnSize) / 2);
+    var rightEdge = CARD_WIDTH - PAD_X + 4;
+    nextBtn.frame = $.NSMakeRect(rightEdge - btnSize, btnY, btnSize, btnSize);
+    speakBtn.frame = $.NSMakeRect(rightEdge - btnSize * 2 - btnGap, btnY, btnSize, btnSize);
+    openAppBtn.frame = $.NSMakeRect(rightEdge - btnSize * 3 - btnGap * 2, btnY, btnSize, btnSize);
+    var headerTextWidth = CONTENT_WIDTH - (btnSize * 3 + btnGap * 2) - 8;
+    headerLabel.frame = $.NSMakeRect(PAD_X, headerBottom + 4, headerTextWidth, 16);
+    cursorTop = headerBottom - GAP_HEADER_TO_FRENCH;
+
+    // French phrase
+    var frenchBottom = cursorTop - frenchH;
+    frenchLabel.frame = $.NSMakeRect(PAD_X, frenchBottom, CONTENT_WIDTH, frenchH);
+    cursorTop = frenchBottom - GAP_FRENCH_TO_PHONETIC;
+
+    // Phonetic pronunciation
+    var phoneticBottom = cursorTop - phoneticH;
+    phoneticLabel.frame = $.NSMakeRect(PAD_X, phoneticBottom, CONTENT_WIDTH, phoneticH);
+    cursorTop = phoneticBottom - GAP_PHONETIC_TO_DIVIDER;
+
+    // Divider
+    var dividerBottom = cursorTop - DIVIDER_HEIGHT;
+    dividerView.frame = $.NSMakeRect(PAD_X, dividerBottom, CONTENT_WIDTH, DIVIDER_HEIGHT);
+    cursorTop = dividerBottom - GAP_DIVIDER_TO_ENGLISH;
+
+    // English translation
+    var englishBottom = cursorTop - englishH;
+    englishLabel.frame = $.NSMakeRect(PAD_X, englishBottom, CONTENT_WIDTH, englishH);
+
+    // Keep top-left anchor fixed while resizing height
+    var currentFrame = panel.frame;
+    var anchorX = selfTest ? prefs.x : currentFrame.origin.x;
+    var anchorTopY = selfTest ? prefs.topY : currentFrame.origin.y + currentFrame.size.height;
+    var clamped = clampFrameToScreen(anchorX, anchorTopY, CARD_WIDTH, cardH);
+
+    isProgrammaticMove = true;
+    panel.setFrameDisplayAnimate(
+      $.NSMakeRect(clamped.x, clamped.originY, CARD_WIDTH, cardH),
+      true,
+      Boolean(animateResize)
+    );
+    effectView.frame = $.NSMakeRect(0, 0, CARD_WIDTH, cardH);
+    isProgrammaticMove = false;
+
+    if (shouldRecordHistory) {
+      recordHistory(phrase);
+    }
+    pushStateToWebView();
+
+    return {
+      width: CARD_WIDTH,
+      height: cardH,
+      frenchHeight: frenchH,
+      phoneticHeight: phoneticH,
+      englishHeight: englishH
+    };
+  }
+
+  // ---- Retained mutable state ----
+  var activeSpeechTask = null;
+  var rotationTimer = null;
+  var desktopMenuItems = [];
+  var floatingMenuItems = [];
+  var intervalMenuItems = [];
+  var companionWindow = null;
+  var webView = null;
+  var webViewReady = false;
+  var activeTabOnOpen = "history";
+  var activeGeminiTask = null;
+  var activeGeminiOutPipe = null;
+  var activeGeminiTempBody = null;
+  var activeGeminiMode = "ask"; // "ask" | "test"
+
+  function syncMenuStates() {
+    for (var i = 0; i < desktopMenuItems.length; i++) {
+      desktopMenuItems[i].state = prefs.floating ? $.NSControlStateValueOff : $.NSControlStateValueOn;
+    }
+    for (var j = 0; j < floatingMenuItems.length; j++) {
+      floatingMenuItems[j].state = prefs.floating ? $.NSControlStateValueOn : $.NSControlStateValueOff;
+    }
+    for (var k = 0; k < intervalMenuItems.length; k++) {
+      var item = intervalMenuItems[k];
+      item.state = Number(item.tag) === Number(prefs.intervalMinutes)
+        ? $.NSControlStateValueOn
+        : $.NSControlStateValueOff;
+    }
+  }
+
+  function stopSpeech() {
+    if (activeSpeechTask && !activeSpeechTask.isNil()) {
+      try {
+        if (activeSpeechTask.isRunning) {
+          activeSpeechTask.terminate;
+        }
+      } catch (e) {}
+      activeSpeechTask = null;
+    }
+  }
+
+  function speakText(text, slow) {
+    stopSpeech();
+    try {
+      var task = $.NSTask.alloc.init;
+      task.launchPath = $("/usr/bin/say");
+      var voiceName = prefs.voice || "Amélie";
+      var cmdArgs = ["-v", voiceName];
+      if (slow) {
+        cmdArgs.push("-r", "135");
+      }
+      cmdArgs.push(String(text || currentPhrase.french));
+      task.arguments = $(cmdArgs);
+      task.launch;
+      activeSpeechTask = task;
+    } catch (e) {
+      activeSpeechTask = null;
+    }
+  }
+
+  function copyToClipboard(text) {
+    var pb = $.NSPasteboard.generalPasteboard;
+    if (pb && !pb.isNil()) {
+      pb.clearContents;
+      pb.setStringForType($(String(text)), $.NSPasteboardTypeString);
+      return true;
+    }
+    return false;
+  }
+
+  // ---- Companion App Window (NSWindow + WKWebView) ----
+  function evalInWebView(js) {
+    if (!webView || webView.isNil()) return;
+    var sig = webView.methodSignatureForSelector("evaluateJavaScript:completionHandler:");
+    var inv = $.NSInvocation.invocationWithMethodSignature(sig);
+    inv.target = webView;
+    inv.selector = "evaluateJavaScript:completionHandler:";
+    var jsRef = Ref("@");
+    jsRef[0] = $(js);
+    inv.setArgumentAtIndex(jsRef, 2);
+    inv.retainArguments;
+    inv.invoke;
+  }
+
+  function sendEventToWebView(eventObj) {
+    if (!webView || webView.isNil() || !webViewReady) return;
+    var js = "window.__onAppEvent && window.__onAppEvent(" + JSON.stringify(eventObj) + ");";
+    evalInWebView(js);
+  }
+
+  function buildStatePayload(tabOverride) {
+    return {
+      currentPhrase: currentPhrase,
+      history: history,
+      phrases: builtInPhrases,
+      customPhrases: customPhrases,
+      favorites: favorites,
+      prefs: {
+        floating: prefs.floating,
+        intervalMinutes: prefs.intervalMinutes,
+        voice: prefs.voice,
+        geminiModel: prefs.geminiModel
+      },
+      hasApiKey: Boolean(prefs.geminiApiKey && prefs.geminiApiKey.length > 0),
+      activeTab: tabOverride || null,
+      appVersion: appVersionInfo.version,
+      buildDate: appVersionInfo.buildDate
+    };
+  }
+
+  function pushStateToWebView(tabOverride) {
+    sendEventToWebView({
+      type: "state",
+      data: buildStatePayload(tabOverride)
+    });
+  }
+
+  function ensureCompanionWindow() {
+    if (companionWindow && !companionWindow.isNil()) {
+      return;
+    }
+    var winRect = $.NSMakeRect(220, 180, 760, 600);
+    var mask =
+      $.NSWindowStyleMaskTitled |
+      $.NSWindowStyleMaskClosable |
+      $.NSWindowStyleMaskMiniaturizable |
+      $.NSWindowStyleMaskResizable;
+
+    companionWindow = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer(
+      winRect,
+      mask,
+      $.NSBackingStoreBuffered,
+      false
+    );
+    companionWindow.title = $("French Phrase Companion");
+    companionWindow.minSize = $.NSMakeSize(600, 480);
+    companionWindow.releasedWhenClosed = false;
+    companionWindow.delegate = controller;
+    companionWindow.center;
+
+    var cfg = $.WKWebViewConfiguration.alloc.init;
+    cfg.userContentController.addScriptMessageHandlerName(controller, $("app"));
+
+    webView = $.WKWebView.alloc.initWithFrameConfiguration(
+      $.NSMakeRect(0, 0, 760, 600),
+      cfg
+    );
+    webView.autoresizingMask = $.NSViewWidthSizable | $.NSViewHeightSizable;
+    companionWindow.contentView = webView;
+
+    var html = readTextFile(appHtmlPath);
+    if (!html) {
+      html = "<html><body style='font-family:-apple-system;padding:24px;'>Could not load app.html</body></html>";
+    }
+    webView.loadHTMLStringBaseURL(
+      $(html),
+      $.NSURL.fileURLWithPath($(resourcesDir))
+    );
+  }
+
+  function openCompanionWindow(tabName) {
+    activeTabOnOpen = tabName || "history";
+    logEvent("INFO", "companion_open", { tab: activeTabOnOpen });
+    ensureCompanionWindow();
+    if (webViewReady) {
+      pushStateToWebView(activeTabOnOpen);
+    }
+    app.activateIgnoringOtherApps(true);
+    companionWindow.makeKeyAndOrderFront($());
+  }
+
+  // ---- Async Gemini API via curl --config - (API key never in ps args) ----
+  function cleanupGeminiTask() {
+    if (activeGeminiTempBody) {
+      try {
+        fileManager.removeItemAtPathError($(activeGeminiTempBody), $());
+      } catch (e) {}
+      activeGeminiTempBody = null;
+    }
+    activeGeminiTask = null;
+    activeGeminiOutPipe = null;
+  }
+
+  function launchGeminiRequest(mode, apiKey, model, bodyObj) {
+    if (activeGeminiTask && !activeGeminiTask.isNil()) {
+      try {
+        if (activeGeminiTask.isRunning) activeGeminiTask.terminate;
+      } catch (e) {}
+      cleanupGeminiTask();
+    }
+
+    var safeModel = (model || "gemini-2.5-flash").trim();
+    var endpoint =
+      "https://generativelanguage.googleapis.com/v1beta/models/" +
+      safeModel +
+      ":generateContent";
+
+    ensureDir(appSupportDir);
+    var tempBodyPath = appSupportDir + "/gemini_req_" + Date.now() + ".json";
+    writeTextFile(tempBodyPath, JSON.stringify(bodyObj), true);
+
+    var configText =
+      'url = "' + endpoint + '"\n' +
+      'header = "Content-Type: application/json"\n' +
+      'header = "x-goog-api-key: ' + apiKey.replace(/["\\]/g, "") + '"\n' +
+      'request = "POST"\n' +
+      'data-binary = "@' + tempBodyPath + '"\n';
+
+    var inPipe = $.NSPipe.pipe;
+    var outPipe = $.NSPipe.pipe;
+    var task = $.NSTask.alloc.init;
+    task.launchPath = $("/usr/bin/curl");
+    task.arguments = $(["-sS", "--max-time", "25", "--config", "-"]);
+    task.standardInput = inPipe;
+    task.standardOutput = outPipe;
+    task.standardError = outPipe;
+
+    activeGeminiMode = mode;
+    activeGeminiTask = task;
+    activeGeminiOutPipe = outPipe;
+    activeGeminiTempBody = tempBodyPath;
+
+    $.NSNotificationCenter.defaultCenter.addObserverSelectorNameObject(
+      controller,
+      "onGeminiTaskTerminated:",
+      $.NSTaskDidTerminateNotification,
+      task
+    );
+
+    try {
+      task.launch;
+      var nsCfg = $.NSString.stringWithString($(configText));
+      var cfgData = nsCfg.dataUsingEncoding($.NSUTF8StringEncoding);
+      inPipe.fileHandleForWriting.writeData(cfgData);
+      inPipe.fileHandleForWriting.closeFile;
+    } catch (e) {
+      cleanupGeminiTask();
+      sendEventToWebView({ type: "geminiError", message: "Failed to launch curl: " + String(e) });
+    }
+  }
+
+  function handleAskGemini(query, context) {
+    var apiKey = prefs.geminiApiKey;
+    if (!apiKey) {
+      sendEventToWebView({
+        type: "geminiError",
+        message: "No Gemini API key configured. Add one in Settings or use Open in Gemini ↗."
+      });
+      return;
+    }
+
+    var where = context === "daughter"
+      ? "talking at home or after school with my young daughter in French immersion"
+      : context === "montreal"
+        ? "out and about in Montreal (cafés, bakeries, shops, parks, metro)"
+        : "either with my daughter or out in Montreal";
+
+    var systemPrompt =
+      "You are a warm, practical Montreal / Québec French immersion coach for an English-speaking dad " +
+      "keeping up with his daughter in French immersion. Return a single JSON object with keys: " +
+      "french (natural Québec/Montreal French), " +
+      "phonetic (simple English-friendly hyphenated pronunciation), " +
+      "english (natural English meaning), " +
+      "category (one of: At Home, After School, Play & Feelings, Montreal Outings, Everyday Social), " +
+      "note (1 short helpful Québec/immersion tip), " +
+      "daughterReply (object with french, phonetic, english showing one natural reply he might hear).";
+
+    var bodyObj = {
+      systemInstruction: {
+        parts: [{ text: systemPrompt }]
+      },
+      contents: [
+        {
+          role: "user",
+          parts: [{ text: "How do I say: \"" + query + "\" (" + where + ")?" }]
+        }
+      ],
+      generationConfig: {
+        responseMimeType: "application/json",
+        temperature: 0.4
+      }
+    };
+
+    sendEventToWebView({ type: "geminiLoading" });
+    launchGeminiRequest("ask", apiKey, prefs.geminiModel, bodyObj);
+  }
+
+  function handleTestGeminiKey(overrideKey, overrideModel) {
+    var apiKey = (overrideKey && overrideKey.trim()) ? overrideKey.trim() : prefs.geminiApiKey;
+    if (!apiKey) {
+      sendEventToWebView({ type: "toast", message: "Paste your Gemini API key first" });
+      return;
+    }
+    var model = (overrideModel && overrideModel.trim()) ? overrideModel.trim() : prefs.geminiModel;
+    var bodyObj = {
+      contents: [{ role: "user", parts: [{ text: "Reply with the single word OK." }] }],
+      generationConfig: { maxOutputTokens: 8 }
+    };
+    sendEventToWebView({ type: "toast", message: "Testing Gemini connection…" });
+    launchGeminiRequest("test", apiKey, model, bodyObj);
+  }
+
+  function handleWebMessage(rawBody) {
+    var msg;
+    try {
+      msg = typeof rawBody === "string" ? JSON.parse(rawBody) : rawBody;
+    } catch (e) {
+      return;
+    }
+    if (!msg || !msg.type) return;
+    var payload = msg.payload || {};
+
+    switch (msg.type) {
+      case "ready":
+        webViewReady = true;
+        pushStateToWebView(activeTabOnOpen);
+        break;
+
+      case "nextPhrase":
+        renderPhrase(pickNextPhrase(), true, true);
+        break;
+
+      case "speak":
+        speakText(payload.text || currentPhrase.french, Boolean(payload.slow));
+        break;
+
+      case "showPhrase": {
+        var target = findPhraseById(payload.id);
+        if (target) {
+          renderPhrase(target, true, true);
+          sendEventToWebView({ type: "toast", message: "Updated desktop widget" });
+        }
+        break;
+      }
+
+      case "toggleFavorite": {
+        var fid = String(payload.id || "");
+        if (!fid) break;
+        var pos = favorites.indexOf(fid);
+        if (pos === -1) {
+          favorites.push(fid);
+        } else {
+          favorites.splice(pos, 1);
+        }
+        saveFavorites();
+        pushStateToWebView();
+        break;
+      }
+
+      case "clearHistory":
+        history = [];
+        saveHistory();
+        pushStateToWebView();
+        sendEventToWebView({ type: "toast", message: "History cleared" });
+        break;
+
+      case "saveCustomPhrase": {
+        var gp = payload.phrase;
+        if (!gp || !gp.french) break;
+        var newPhrase = {
+          id: "custom-" + Date.now(),
+          french: String(gp.french).trim(),
+          phonetic: String(gp.phonetic || "").trim(),
+          english: String(gp.english || "").trim(),
+          category: String(gp.category || "Montreal Outings").trim(),
+          note: String(gp.note || "Added with Gemini").trim()
+        };
+        customPhrases.unshift(newPhrase);
+        saveCustomPhrases();
+        shuffleQueue = [];
+        if (payload.showNow) {
+          renderPhrase(newPhrase, true, true);
+          sendEventToWebView({ type: "toast", message: "Saved & shown on widget!" });
+        } else {
+          pushStateToWebView();
+          sendEventToWebView({ type: "toast", message: "Saved to My Phrases!" });
+        }
+        break;
+      }
+
+      case "deleteCustomPhrase": {
+        var did = String(payload.id || "");
+        customPhrases = customPhrases.filter(function (c) { return c.id !== did; });
+        favorites = favorites.filter(function (f) { return f !== did; });
+        saveCustomPhrases();
+        saveFavorites();
+        shuffleQueue = [];
+        pushStateToWebView();
+        sendEventToWebView({ type: "toast", message: "Custom phrase deleted" });
+        break;
+      }
+
+      case "askGemini":
+        handleAskGemini(String(payload.query || ""), String(payload.context || "daughter"));
+        break;
+
+      case "testGeminiKey":
+        handleTestGeminiKey(payload.apiKey, payload.model);
+        break;
+
+      case "openInGemini": {
+        var copied = copyToClipboard(payload.prompt || "");
+        var gUrl = $.NSURL.URLWithString($("https://gemini.google.com/app"));
+        $.NSWorkspace.sharedWorkspace.openURL(gUrl);
+        sendEventToWebView({
+          type: "toast",
+          message: copied ? "Prompt copied — paste into Gemini!" : "Opened Gemini in browser"
+        });
+        break;
+      }
+
+      case "openURL": {
+        if (payload.url) {
+          var url = $.NSURL.URLWithString($(String(payload.url)));
+          if (url && !url.isNil()) {
+            $.NSWorkspace.sharedWorkspace.openURL(url);
+          }
+        }
+        break;
+      }
+
+      case "updateSettings": {
+        if (typeof payload.geminiApiKey === "string") {
+          prefs.geminiApiKey = payload.geminiApiKey.trim();
+        }
+        if (typeof payload.geminiModel === "string" && payload.geminiModel.trim()) {
+          prefs.geminiModel = payload.geminiModel.trim();
+        }
+        if (typeof payload.voice === "string" && payload.voice.trim()) {
+          prefs.voice = payload.voice.trim();
+        }
+        if (typeof payload.floating === "boolean") {
+          prefs.floating = payload.floating;
+          applyWindowLevel();
+        }
+        if (typeof payload.intervalMinutes === "number" && payload.intervalMinutes >= 0) {
+          prefs.intervalMinutes = payload.intervalMinutes;
+          scheduleTimer();
+        }
+        syncMenuStates();
+        savePrefs();
+        pushStateToWebView();
+        sendEventToWebView({ type: "toast", message: "Settings saved" });
+        break;
+      }
+
+      case "resetPosition":
+        resetWidgetPosition();
+        break;
+
+      case "clientError":
+        logEvent("ERROR", "webview_error", payload);
+        break;
+
+      case "openLogsFolder":
+        ensureDir(logsDir);
+        $.NSWorkspace.sharedWorkspace.openFile($(logsDir));
+        break;
+    }
+  }
+
+  function resetWidgetPosition() {
+    var defaults = defaultPrefs();
+    var h = panel.frame.size.height;
+    var clamped = clampFrameToScreen(defaults.x, defaults.topY, CARD_WIDTH, h);
+    isProgrammaticMove = true;
+    panel.setFrameDisplayAnimate(
+      $.NSMakeRect(clamped.x, clamped.originY, CARD_WIDTH, h),
+      true,
+      true
+    );
+    isProgrammaticMove = false;
+    prefs.x = clamped.x;
+    prefs.topY = clamped.topY;
+    savePrefs();
+  }
+
+  // ---- Controller subclass ----
+  ObjC.registerSubclass({
+    name: "WidgetController",
+    superclass: "NSObject",
+    methods: {
+      "openFullApp:": {
+        types: ["void", ["id"]],
+        implementation: function () {
+          safeCall("openFullApp", function () {
+            openCompanionWindow("history");
+          });
+        }
+      },
+      "openLogsFolder:": {
+        types: ["void", ["id"]],
+        implementation: function () {
+          safeCall("openLogsFolder", function () {
+            ensureDir(logsDir);
+            $.NSWorkspace.sharedWorkspace.openFile($(logsDir));
+          });
+        }
+      },
+      "onCardClick:": {
+        types: ["void", ["id"]],
+        implementation: function (recognizer) {
+          safeCall("onCardClick", function () {
+            var loc = recognizer.locationInView(effectView);
+            var btns = [openAppBtn, speakBtn, nextBtn];
+            for (var i = 0; i < btns.length; i++) {
+              var bf = btns[i].frame;
+              if (
+                loc.x >= bf.origin.x &&
+                loc.x <= bf.origin.x + bf.size.width &&
+                loc.y >= bf.origin.y &&
+                loc.y <= bf.origin.y + bf.size.height
+              ) {
+                return;
+              }
+            }
+            openCompanionWindow("history");
+          });
+        }
+      },
+      "nextPhrase:": {
+        types: ["void", ["id"]],
+        implementation: function () {
+          safeCall("nextPhrase", function () {
+            renderPhrase(pickNextPhrase(), true, true);
+          });
+        }
+      },
+      "speakPhrase:": {
+        types: ["void", ["id"]],
+        implementation: function () {
+          safeCall("speakPhrase", function () {
+            speakText(currentPhrase.french, false);
+          });
+        }
+      },
+      "copyPhrase:": {
+        types: ["void", ["id"]],
+        implementation: function () {
+          safeCall("copyPhrase", function () {
+            var formatted =
+              currentPhrase.french +
+              " (" +
+              currentPhrase.phonetic +
+              ") — " +
+              currentPhrase.english;
+            copyToClipboard(formatted);
+          });
+        }
+      },
+      "setDesktopMode:": {
+        types: ["void", ["id"]],
+        implementation: function () {
+          safeCall("setDesktopMode", function () {
+            prefs.floating = false;
+            applyWindowLevel();
+            syncMenuStates();
+            savePrefs();
+            pushStateToWebView();
+          });
+        }
+      },
+      "setFloatingMode:": {
+        types: ["void", ["id"]],
+        implementation: function () {
+          safeCall("setFloatingMode", function () {
+            prefs.floating = true;
+            applyWindowLevel();
+            syncMenuStates();
+            savePrefs();
+            pushStateToWebView();
+          });
+        }
+      },
+      "setInterval:": {
+        types: ["void", ["id"]],
+        implementation: function (sender) {
+          safeCall("setInterval", function () {
+            prefs.intervalMinutes = Number(sender.tag);
+            syncMenuStates();
+            scheduleTimer();
+            savePrefs();
+            pushStateToWebView();
+          });
+        }
+      },
+      "resetPosition:": {
+        types: ["void", ["id"]],
+        implementation: function () {
+          safeCall("resetPosition", function () {
+            resetWidgetPosition();
+          });
+        }
+      },
+      "openPhrasesFile:": {
+        types: ["void", ["id"]],
+        implementation: function () {
+          safeCall("openPhrasesFile", function () {
+            $.NSWorkspace.sharedWorkspace.openFile($(phrasesPath));
+          });
+        }
+      },
+      "reloadPhrases:": {
+        types: ["void", ["id"]],
+        implementation: function () {
+          safeCall("reloadPhrases", function () {
+            try {
+              builtInPhrases = loadPhrasesFromDisk();
+              shuffleQueue = [];
+              renderPhrase(pickNextPhrase(), true, true);
+            } catch (e) {
+              logEvent("ERROR", "reloadPhrases", String(e.message || e));
+              var alert = $.NSAlert.alloc.init;
+              alert.messageText = $("Could not reload phrases.json");
+              alert.informativeText = $(String(e.message || e));
+              alert.alertStyle = $.NSAlertStyleWarning;
+              alert.runModal;
+            }
+          });
+        }
+      },
+      "onTimer:": {
+        types: ["void", ["id"]],
+        implementation: function () {
+          safeCall("onTimer", function () {
+            renderPhrase(pickNextPhrase(), true, true);
+          });
+        }
+      },
+      "quitApp:": {
+        types: ["void", ["id"]],
+        implementation: function () {
+          safeCall("quitApp", function () {
+            logEvent("INFO", "app_quit", "user_requested");
+            stopSpeech();
+            cleanupGeminiTask();
+            if (rotationTimer && !rotationTimer.isNil()) {
+              rotationTimer.invalidate;
+              rotationTimer = null;
+            }
+            app.terminate($());
+          });
+        }
+      },
+      "windowDidMove:": {
+        types: ["void", ["id"]],
+        implementation: function (notification) {
+          safeCall("windowDidMove", function () {
+            if (isProgrammaticMove) return;
+            var sender = notification.object;
+            if (sender && companionWindow && sender === companionWindow) {
+              return;
+            }
+            var f = panel.frame;
+            prefs.x = Math.round(f.origin.x);
+            prefs.topY = Math.round(f.origin.y + f.size.height);
+            savePrefs();
+          });
+        }
+      },
+      "windowShouldClose:": {
+        types: ["bool", ["id"]],
+        implementation: function (sender) {
+          if (companionWindow && sender === companionWindow) {
+            companionWindow.orderOut($());
+            return false;
+          }
+          return true;
+        }
+      },
+      "userContentController:didReceiveScriptMessage:": {
+        types: ["void", ["id", "id"]],
+        implementation: function (ucc, message) {
+          safeCall("webMessage", function () {
+            var body = ObjC.unwrap(message.body);
+            handleWebMessage(body);
+          });
+        }
+      },
+      "onGeminiTaskTerminated:": {
+        types: ["void", ["id"]],
+        implementation: function (notification) {
+          safeCall("onGeminiTaskTerminated", function () {
+            var task = notification.object;
+            if (!activeGeminiTask || task !== activeGeminiTask) return;
+            $.NSNotificationCenter.defaultCenter.removeObserverNameObject(
+              controller,
+              $.NSTaskDidTerminateNotification,
+              task
+            );
+
+            var rawOut = "";
+            try {
+              var data = activeGeminiOutPipe.fileHandleForReading.readDataToEndOfFile;
+              var nsStr = $.NSString.alloc.initWithDataEncoding(data, $.NSUTF8StringEncoding);
+              if (nsStr && !nsStr.isNil()) {
+                rawOut = ObjC.unwrap(nsStr);
+              }
+            } catch (e) {}
+
+            var mode = activeGeminiMode;
+            cleanupGeminiTask();
+
+            if (!rawOut || !rawOut.trim()) {
+              logEvent("WARN", "gemini_empty_response", { mode: mode });
+              if (mode === "test") {
+                sendEventToWebView({ type: "toast", message: "No response from Gemini API" });
+              } else {
+                sendEventToWebView({ type: "geminiError", message: "No response received from Gemini API." });
+              }
+              return;
+            }
+
+            try {
+              var json = JSON.parse(rawOut);
+              if (json.error) {
+                var errMsg = json.error.message || "Gemini API error";
+                logEvent("ERROR", "gemini_api_error", { mode: mode, message: errMsg });
+                if (mode === "test") {
+                  sendEventToWebView({ type: "toast", message: "API Error: " + errMsg });
+                } else {
+                  sendEventToWebView({ type: "geminiError", message: errMsg });
+                }
+                return;
+              }
+              var text =
+                json.candidates &&
+                json.candidates[0] &&
+                json.candidates[0].content &&
+                json.candidates[0].content.parts &&
+                json.candidates[0].content.parts[0] &&
+                json.candidates[0].content.parts[0].text;
+
+              if (mode === "test") {
+                logEvent("INFO", "gemini_test_ok", { model: prefs.geminiModel });
+                sendEventToWebView({ type: "toast", message: "Gemini API connected!" });
+                return;
+              }
+              if (!text) {
+                logEvent("WARN", "gemini_no_text", { mode: mode });
+                sendEventToWebView({ type: "geminiError", message: "Gemini returned an empty response." });
+                return;
+              }
+              var phraseObj = JSON.parse(text);
+              logEvent("INFO", "gemini_ask_ok", { category: phraseObj.category || "" });
+              sendEventToWebView({ type: "geminiResult", data: phraseObj });
+            } catch (e) {
+              logEvent("ERROR", "gemini_parse_error", { mode: mode, snippet: rawOut.slice(0, 180) });
+              if (mode === "test") {
+                sendEventToWebView({ type: "toast", message: "Gemini error: check your API key" });
+              } else {
+                sendEventToWebView({ type: "geminiError", message: "Could not parse Gemini response: " + rawOut.slice(0, 180) });
+              }
+            }
+          });
+        }
+      }
+    }
+  });
+
+  var controller = $.WidgetController.alloc.init;
+  panel.delegate = controller;
+
+  openAppBtn.target = controller;
+  openAppBtn.action = "openFullApp:";
+  speakBtn.target = controller;
+  speakBtn.action = "speakPhrase:";
+  nextBtn.target = controller;
+  nextBtn.action = "nextPhrase:";
+
+  // Clean click anywhere on the frosted card opens the companion app (drag still works!)
+  var clickGesture = $.NSClickGestureRecognizer.alloc.initWithTargetAction(
+    controller,
+    "onCardClick:"
+  );
+  effectView.addGestureRecognizer(clickGesture);
+
+  function scheduleTimer() {
+    if (rotationTimer && !rotationTimer.isNil()) {
+      rotationTimer.invalidate;
+      rotationTimer = null;
+    }
+    if (prefs.intervalMinutes > 0 && !selfTest) {
+      rotationTimer = $.NSTimer.scheduledTimerWithTimeIntervalTargetSelectorUserInfoRepeats(
+        prefs.intervalMinutes * 60,
+        controller,
+        "onTimer:",
+        $(),
+        true
+      );
+    }
+  }
+
+  function addMenuItem(menu, title, action) {
+    var item = $.NSMenuItem.alloc.initWithTitleActionKeyEquivalent($(title), action, $(""));
+    item.target = controller;
+    menu.addItem(item);
+    return item;
+  }
+
+  function createMenu() {
+    var menu = $.NSMenu.alloc.initWithTitle($("French Phrase Widget"));
+    menu.autoenablesItems = false;
+
+    addMenuItem(menu, "Open French Companion", "openFullApp:");
+    menu.addItem($.NSMenuItem.separatorItem);
+
+    addMenuItem(menu, "Next Phrase", "nextPhrase:");
+    addMenuItem(menu, "Listen in French", "speakPhrase:");
+    addMenuItem(menu, "Copy Phrase", "copyPhrase:");
+    menu.addItem($.NSMenuItem.separatorItem);
+
+    desktopMenuItems.push(addMenuItem(menu, "Keep on Desktop", "setDesktopMode:"));
+    floatingMenuItems.push(addMenuItem(menu, "Float Above Windows", "setFloatingMode:"));
+
+    var rotateItem = $.NSMenuItem.alloc.initWithTitleActionKeyEquivalent($("Auto-Rotate"), null, $(""));
+    var rotateSubmenu = $.NSMenu.alloc.initWithTitle($("Auto-Rotate"));
+    rotateSubmenu.autoenablesItems = false;
+    for (var i = 0; i < INTERVAL_OPTIONS.length; i++) {
+      var opt = INTERVAL_OPTIONS[i];
+      var optItem = addMenuItem(rotateSubmenu, opt.label, "setInterval:");
+      optItem.tag = opt.minutes;
+      intervalMenuItems.push(optItem);
+    }
+    rotateItem.submenu = rotateSubmenu;
+    menu.addItem(rotateItem);
+
+    addMenuItem(menu, "Reset Position", "resetPosition:");
+    menu.addItem($.NSMenuItem.separatorItem);
+
+    addMenuItem(menu, "Edit Phrases…", "openPhrasesFile:");
+    addMenuItem(menu, "Reload Phrases", "reloadPhrases:");
+    addMenuItem(menu, "Open Logs Folder…", "openLogsFolder:");
+    menu.addItem($.NSMenuItem.separatorItem);
+
+    var verItem = $.NSMenuItem.alloc.initWithTitleActionKeyEquivalent(
+      $("Version " + appVersionInfo.version),
+      null,
+      $("")
+    );
+    verItem.enabled = false;
+    menu.addItem(verItem);
+
+    addMenuItem(menu, "Quit French Phrase Widget", "quitApp:");
+    return menu;
+  }
+
+  var statusMenu = createMenu();
+  var contextMenu = createMenu();
+  syncMenuStates();
+  effectView.menu = contextMenu;
+
+  var statusItem = $.NSStatusBar.systemStatusBar.statusItemWithLength(
+    $.NSVariableStatusItemLength
+  );
+  var statusBtn = statusItem.button;
+  if (statusBtn && !statusBtn.isNil()) {
+    var barImg = $.NSImage.imageWithSystemSymbolNameAccessibilityDescription(
+      $("text.bubble"),
+      $("French Phrase Widget")
+    );
+    if (barImg && !barImg.isNil()) {
+      barImg.template = true;
+      statusBtn.image = barImg;
+    } else {
+      statusBtn.title = $("FR");
+    }
+    statusBtn.toolTip = $("French Phrase Widget");
+  }
+  statusItem.menu = statusMenu;
+
+  // ---- Initial display or self-test ----
+  if (selfTest) {
+    ensureCompanionWindow();
+    var minH = Infinity;
+    var maxH = 0;
+    for (var p = 0; p < builtInPhrases.length; p++) {
+      var metrics = renderPhrase(builtInPhrases[p], false, false);
+      if (metrics.height < minH) minH = metrics.height;
+      if (metrics.height > maxH) maxH = metrics.height;
+    }
+    var htmlLoaded = Boolean(readTextFile(appHtmlPath));
+    return JSON.stringify({
+      status: "ok",
+      version: appVersionInfo.version,
+      buildDate: appVersionInfo.buildDate,
+      phraseCount: builtInPhrases.length,
+      cardWidth: CARD_WIDTH,
+      minHeight: minH,
+      maxHeight: maxH,
+      defaultVoice: prefs.voice,
+      hidesOnDeactivate: Boolean(panel.hidesOnDeactivate),
+      hasClickGesture: !clickGesture.isNil(),
+      hasMainMenu: !app.mainMenu.isNil(),
+      hasWebView: webView !== null && !webView.isNil(),
+      htmlLoaded: htmlLoaded,
+      menusDistinct: statusItem.menu !== effectView.menu
+    }, null, 2);
+  }
+
+  logEvent("INFO", "app_start", {
+    version: appVersionInfo.version,
+    buildDate: appVersionInfo.buildDate,
+    voice: prefs.voice,
+    phraseCount: builtInPhrases.length,
+    customCount: customPhrases.length
+  });
+  renderPhrase(pickNextPhrase(), false, true);
+  panel.orderFrontRegardless;
+  scheduleTimer();
+
+  app.run;
+}

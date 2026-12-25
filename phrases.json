@@ -1,0 +1,482 @@
+[
+  {
+    "id": "home-morning",
+    "french": "Bon matin, ma puce !",
+    "phonetic": "bohn mah-tahn, mah poos!",
+    "english": "Good morning, sweetheart!",
+    "category": "At Home",
+    "note": "In Québec, « Bon matin » is the warm, everyday way to say good morning (in France they usually just say « Bonjour »)."
+  },
+  {
+    "id": "home-breakfast",
+    "french": "Qu'est-ce que tu veux pour déjeuner ?",
+    "phonetic": "kess-kuh too vuh poor day-zhuh-nay?",
+    "english": "What do you want for breakfast?",
+    "category": "At Home",
+    "note": "In Québec, déjeuner = breakfast, dîner = lunch, and souper = dinner."
+  },
+  {
+    "id": "home-lunch",
+    "french": "C'est l'heure du dîner !",
+    "phonetic": "say luhr doo dee-nay!",
+    "english": "It's lunchtime!",
+    "category": "At Home",
+    "note": "A classic Montreal/Québec word: dîner means lunch, not dinner."
+  },
+  {
+    "id": "home-dinner",
+    "french": "Qu'est-ce qu'on mange pour souper ?",
+    "phonetic": "kess-kohn mahnzh poor soo-pay?",
+    "english": "What are we having for dinner?",
+    "category": "At Home",
+    "note": "Use « souper » for the evening meal in Québec and Montreal."
+  },
+  {
+    "id": "home-winter-gear",
+    "french": "Mets ta tuque et tes mitaines !",
+    "phonetic": "meh tah took ay tay mee-ten!",
+    "english": "Put on your beanie and your mittens!",
+    "category": "At Home",
+    "note": "« Tuque » is the iconic Canadian/Québécois word for a winter knit hat."
+  },
+  {
+    "id": "home-shoes",
+    "french": "Mets tes souliers, on s'en va !",
+    "phonetic": "meh tay soo-lyay, ohn sahn vah!",
+    "english": "Put on your shoes, we're heading out!",
+    "category": "At Home",
+    "note": "In Québec, everyday shoes are usually called « souliers » (and winter boots « bottes »)."
+  },
+  {
+    "id": "home-teeth",
+    "french": "Va te brosser les dents",
+    "phonetic": "vah tuh broh-say lay dahn",
+    "english": "Go brush your teeth",
+    "category": "At Home",
+    "note": "Simple, repeatable evening routine phrase she'll hear every day."
+  },
+  {
+    "id": "home-bedtime",
+    "french": "C'est l'heure du dodo",
+    "phonetic": "say luhr doo doh-doh",
+    "english": "It's bedtime",
+    "category": "At Home",
+    "note": "« Dodo » is the affectionate French word kids use for sleep."
+  },
+  {
+    "id": "home-story",
+    "french": "Tu veux qu'on lise une histoire ?",
+    "phonetic": "too vuh kohn leez oon ees-twar?",
+    "english": "Do you want us to read a story?",
+    "category": "At Home",
+    "note": "Great bedtime bridge — you can let her pick a French book from school."
+  },
+  {
+    "id": "home-hug",
+    "french": "Donne-moi un gros câlin !",
+    "phonetic": "duhn-mwah uhn groh kah-lahn!",
+    "english": "Give me a big hug!",
+    "category": "At Home",
+    "note": "Warm everyday phrase for morning goodbyes or bedtime."
+  },
+  {
+    "id": "home-tidy",
+    "french": "On range un peu ensemble ?",
+    "phonetic": "ohn rahnzh uhn puh ahn-sahmbl?",
+    "english": "Shall we tidy up a bit together?",
+    "category": "At Home",
+    "note": "Using « on » (we) makes cleaning up feel like a team effort."
+  },
+  {
+    "id": "home-water",
+    "french": "Bois un peu d'eau, s'il te plaît",
+    "phonetic": "bwah uhn puh doh, seel tuh pleh",
+    "english": "Drink some water, please",
+    "category": "At Home",
+    "note": "Notice « s'il te plaît » (informal) with family vs. « s'il vous plaît » in public."
+  },
+  {
+    "id": "home-snack",
+    "french": "Tu veux une collation ?",
+    "phonetic": "too vuh oon koh-lah-syohn?",
+    "english": "Do you want a snack?",
+    "category": "At Home",
+    "note": "In Québec schools, kids always say « collation » for snack time."
+  },
+  {
+    "id": "home-goodnight",
+    "french": "Bonne nuit, fais de beaux rêves",
+    "phonetic": "bun nwee, feh duh boh rev",
+    "english": "Good night, sweet dreams",
+    "category": "At Home",
+    "note": "Literally 'make beautiful dreams' — lovely way to end the day."
+  },
+  {
+    "id": "school-how-day",
+    "french": "Comment s'est passée ta journée à l'école ?",
+    "phonetic": "koh-mahn seh pah-say tah zhoor-nay ah lay-kohl?",
+    "english": "How was your day at school?",
+    "category": "After School",
+    "note": "Your go-to pickup question to invite her to switch into French."
+  },
+  {
+    "id": "school-learned",
+    "french": "Qu'est-ce que tu as appris aujourd'hui ?",
+    "phonetic": "kess-kuh too ah ah-pree oh-zhoor-dwee?",
+    "english": "What did you learn today?",
+    "category": "After School",
+    "note": "Kids love teaching parents a new word they learned in immersion."
+  },
+  {
+    "id": "school-tell-me",
+    "french": "Raconte-moi !",
+    "phonetic": "rah-kohnt mwah!",
+    "english": "Tell me all about it!",
+    "category": "After School",
+    "note": "Short, enthusiastic nudge to keep her talking without interrupting."
+  },
+  {
+    "id": "school-say-in-french",
+    "french": "Dis-le-moi en français !",
+    "phonetic": "dee-luh-mwah ahn frahn-seh!",
+    "english": "Tell me in French!",
+    "category": "After School",
+    "note": "Playful way to let her practice when you're ready to listen."
+  },
+  {
+    "id": "school-how-do-you-say",
+    "french": "Comment on dit ça en français ?",
+    "phonetic": "koh-mahn ohn dee sah ahn frahn-seh?",
+    "english": "How do you say that in French?",
+    "category": "After School",
+    "note": "Handy for letting her be the 'teacher' for you at home."
+  },
+  {
+    "id": "school-pronounce",
+    "french": "Tu peux m'aider à le prononcer ?",
+    "phonetic": "too puh meh-day ah luh proh-nohn-say?",
+    "english": "Can you help me pronounce it?",
+    "category": "After School",
+    "note": "Builds her confidence by flipping the parent-kid role."
+  },
+  {
+    "id": "school-repeat-slow",
+    "french": "Plus lentement, s'il te plaît !",
+    "phonetic": "ploo lahnt-mahn, seel tuh pleh!",
+    "english": "Slower, please!",
+    "category": "After School",
+    "note": "When she starts speaking at full kid-speed, this keeps the convo going."
+  },
+  {
+    "id": "school-friends",
+    "french": "Avec qui tu as joué à la récré ?",
+    "phonetic": "ah-vek kee too ah zhoo-ay ah lah ray-kray?",
+    "english": "Who did you play with at recess?",
+    "category": "After School",
+    "note": "« Récré » (short for récréation) is the everyday word kids use for recess."
+  },
+  {
+    "id": "school-homework",
+    "french": "Tu as des devoirs ce soir ?",
+    "phonetic": "too ah day duh-vwar suh swar?",
+    "english": "Do you have homework tonight?",
+    "category": "After School",
+    "note": "Useful check-in before or right after snack time."
+  },
+  {
+    "id": "school-backpack",
+    "french": "Où est ton sac d'école ?",
+    "phonetic": "oo eh tohn sahk day-kohl?",
+    "english": "Where is your school bag?",
+    "category": "After School",
+    "note": "In Québec, kids usually call a backpack a « sac d'école » or « sac à dos »."
+  },
+  {
+    "id": "school-proud",
+    "french": "Je suis tellement fier de toi !",
+    "phonetic": "zhuh swee tel-mahn fee-air duh twah!",
+    "english": "I'm so proud of you!",
+    "category": "After School",
+    "note": "Celebrate the effort when she shares a French story or word."
+  },
+  {
+    "id": "school-favorite-part",
+    "french": "C'était quoi ton moment préféré ?",
+    "phonetic": "say-teh kwah tohn moh-mahn pray-fay-ray?",
+    "english": "What was your favorite part?",
+    "category": "After School",
+    "note": "Often gets a much richer answer than a yes/no question."
+  },
+  {
+    "id": "play-its-okay",
+    "french": "C'est correct !",
+    "phonetic": "say koh-rekt!",
+    "english": "It's okay! / That's totally fine!",
+    "category": "Play & Feelings",
+    "note": "Quintessential Québec phrase — you'll hear it everywhere in Montreal."
+  },
+  {
+    "id": "play-dont-give-up",
+    "french": "Lâche pas !",
+    "phonetic": "lash pah!",
+    "english": "Keep going! / Don't give up!",
+    "category": "Play & Feelings",
+    "note": "Beloved Québécois encouragement for skating, reading, or anything tricky."
+  },
+  {
+    "id": "play-thats-fun",
+    "french": "C'est vraiment le fun !",
+    "phonetic": "say vreh-mahn luh fun!",
+    "english": "That's really fun!",
+    "category": "Play & Feelings",
+    "note": "Yes, « le fun » is authentic, everyday Montreal French!"
+  },
+  {
+    "id": "play-cant-wait",
+    "french": "J'ai tellement hâte !",
+    "phonetic": "zhay tel-mahn aht!",
+    "english": "I can't wait! / I'm so excited!",
+    "category": "Play & Feelings",
+    "note": "Very natural Québec phrase before a trip, park visit, or weekend treat."
+  },
+  {
+    "id": "play-park",
+    "french": "On va au parc ?",
+    "phonetic": "ohn vah oh park?",
+    "english": "Shall we go to the park?",
+    "category": "Play & Feelings",
+    "note": "Works for Parc La Fontaine, Mount Royal, or the neighborhood playground."
+  },
+  {
+    "id": "play-together",
+    "french": "Tu veux qu'on joue ensemble ?",
+    "phonetic": "too vuh kohn zhoo ahn-sahmbl?",
+    "english": "Do you want to play together?",
+    "category": "Play & Feelings",
+    "note": "Easy invitation to spend 10 minutes in her French world."
+  },
+  {
+    "id": "play-careful",
+    "french": "Fais attention !",
+    "phonetic": "feh ah-tahn-syohn!",
+    "english": "Be careful! / Watch out!",
+    "category": "Play & Feelings",
+    "note": "Short and unmistakable on slippery winter sidewalks or playgrounds."
+  },
+  {
+    "id": "play-your-turn",
+    "french": "C'est à ton tour !",
+    "phonetic": "say ah tohn toor!",
+    "english": "It's your turn!",
+    "category": "Play & Feelings",
+    "note": "Great for board games, swings, or taking turns reading."
+  },
+  {
+    "id": "play-love-you",
+    "french": "Je t'aime fort",
+    "phonetic": "zhuh tem for",
+    "english": "I love you so much",
+    "category": "Play & Feelings",
+    "note": "Warm, simple, and deeply natural parent-to-child French."
+  },
+  {
+    "id": "play-good-job",
+    "french": "Bravo, tu as réussi !",
+    "phonetic": "brah-voh, too ah ray-oo-see!",
+    "english": "Awesome, you did it!",
+    "category": "Play & Feelings",
+    "note": "« Réussir » means to succeed / pull it off — great cheer for small wins."
+  },
+  {
+    "id": "play-feeling",
+    "french": "Comment tu te sens ?",
+    "phonetic": "koh-mahn too tuh sahn?",
+    "english": "How are you feeling?",
+    "category": "Play & Feelings",
+    "note": "Gentle way to check in when she's tired, shy, or frustrated."
+  },
+  {
+    "id": "play-awesome",
+    "french": "C'est malade !",
+    "phonetic": "say mah-lahd!",
+    "english": "That's awesome! / So cool!",
+    "category": "Play & Feelings",
+    "note": "Fun Québec slang kids love (literally 'that's sick!' in a good way)."
+  },
+  {
+    "id": "mtl-for-here-to-go",
+    "french": "C'est pour ici ou pour emporter ?",
+    "phonetic": "say poor ee-see oo poor ahm-por-tay?",
+    "english": "Is that for here or to go?",
+    "category": "Montreal Outings",
+    "note": "You'll hear this at almost every Montreal café and bakery counter."
+  },
+  {
+    "id": "mtl-hot-choc-coffee",
+    "french": "Un chocolat chaud et un café, s'il vous plaît",
+    "phonetic": "uhn shoh-koh-lah shoh ay uhn kah-fay, seel voo pleh",
+    "english": "One hot chocolate and one coffee, please",
+    "category": "Montreal Outings",
+    "note": "A classic Montreal winter café order for the two of you."
+  },
+  {
+    "id": "mtl-welcome",
+    "french": "Bienvenue !",
+    "phonetic": "byahn-vuh-noo!",
+    "english": "You're welcome!",
+    "category": "Montreal Outings",
+    "note": "In Québec, « Bienvenue ! » is the everyday way to say 'you're welcome' after « merci »."
+  },
+  {
+    "id": "mtl-table-two",
+    "french": "Est-ce qu'on peut avoir une table pour deux ?",
+    "phonetic": "ess-kohn puh ah-vwar oon tahbl poor duh?",
+    "english": "Can we get a table for two?",
+    "category": "Montreal Outings",
+    "note": "Polite, natural phrase for restaurants and brunch spots."
+  },
+  {
+    "id": "mtl-metro",
+    "french": "On prend le métro ?",
+    "phonetic": "ohn prahn luh may-troh?",
+    "english": "Shall we take the metro?",
+    "category": "Montreal Outings",
+    "note": "Great for heading downtown, to the Old Port, or Jean-Talon Market."
+  },
+  {
+    "id": "mtl-seat-free",
+    "french": "Pardon, est-ce que c'est libre ?",
+    "phonetic": "par-dohn, ess-kuh say leebr?",
+    "english": "Excuse me, is this seat free?",
+    "category": "Montreal Outings",
+    "note": "Useful on busy cafés, food courts, and metro cars."
+  },
+  {
+    "id": "mtl-card",
+    "french": "Vous prenez la carte ?",
+    "phonetic": "voo pruh-nay lah kart?",
+    "english": "Do you take card?",
+    "category": "Montreal Outings",
+    "note": "Quick check at small bakeries, dépanneurs, or market stalls."
+  },
+  {
+    "id": "mtl-bill",
+    "french": "L'addition, s'il vous plaît",
+    "phonetic": "lah-dee-syohn, seel voo pleh",
+    "english": "The bill, please",
+    "category": "Montreal Outings",
+    "note": "Polite way to wrap up at any Montreal restaurant."
+  },
+  {
+    "id": "mtl-share",
+    "french": "On peut partager ?",
+    "phonetic": "ohn puh par-tah-zhay?",
+    "english": "Can we share?",
+    "category": "Montreal Outings",
+    "note": "Perfect for a Montreal bagel, croissant, or poutine."
+  },
+  {
+    "id": "mtl-restroom",
+    "french": "Excusez-moi, où sont les toilettes ?",
+    "phonetic": "ek-skoo-zay mwah, oo sohn lay twah-let?",
+    "english": "Excuse me, where is the restroom?",
+    "category": "Montreal Outings",
+    "note": "Always handy to know when out with kids!"
+  },
+  {
+    "id": "mtl-depanneur",
+    "french": "On arrête au dépanneur ?",
+    "phonetic": "ohn ah-ret oh day-pah-nuhr?",
+    "english": "Should we stop at the corner store?",
+    "category": "Montreal Outings",
+    "note": "In Montreal, a « dépanneur » (or « dép ») is the neighborhood convenience store."
+  },
+  {
+    "id": "mtl-to-go",
+    "french": "Pour emporter, s'il vous plaît",
+    "phonetic": "poor ahm-por-tay, seel voo pleh",
+    "english": "To go, please",
+    "category": "Montreal Outings",
+    "note": "Simple reply right after the cashier asks « Pour ici ou pour emporter ? »."
+  },
+  {
+    "id": "mtl-how-much",
+    "french": "C'est combien ?",
+    "phonetic": "say kohm-byahn?",
+    "english": "How much is it?",
+    "category": "Montreal Outings",
+    "note": "Short and friendly at markets, cafés, and shops."
+  },
+  {
+    "id": "mtl-just-looking",
+    "french": "Je regarde juste, merci !",
+    "phonetic": "zhuh ruh-gard zhoost, mair-see!",
+    "english": "I'm just looking, thanks!",
+    "category": "Montreal Outings",
+    "note": "Helpful in Plateau and Mile End boutiques."
+  },
+  {
+    "id": "soc-good-weekend",
+    "french": "Bonne fin de semaine !",
+    "phonetic": "bun fahn duh suh-men!",
+    "english": "Have a great weekend!",
+    "category": "Everyday Social",
+    "note": "In Québec, people say « fin de semaine » instead of « week-end »."
+  },
+  {
+    "id": "soc-good-rest-day",
+    "french": "Bonne fin de journée !",
+    "phonetic": "bun fahn duh zhoor-nay!",
+    "english": "Have a nice rest of your day!",
+    "category": "Everyday Social",
+    "note": "One of the warmest, most common Montreal goodbyes."
+  },
+  {
+    "id": "soc-immersion",
+    "french": "Elle est en immersion française",
+    "phonetic": "el eh ahn ee-mair-syohn frahn-sez",
+    "english": "She's in French immersion",
+    "category": "Everyday Social",
+    "note": "Great icebreaker when chatting with neighbors, servers, or other parents."
+  },
+  {
+    "id": "soc-learning",
+    "french": "Mon français s'améliore petit à petit",
+    "phonetic": "mohn frahn-seh sah-may-lyor puh-tee ah puh-tee",
+    "english": "My French is getting better little by little",
+    "category": "Everyday Social",
+    "note": "People in Montreal love the effort — this usually earns a big smile."
+  },
+  {
+    "id": "soc-nice-to-meet",
+    "french": "Enchanté de vous rencontrer !",
+    "phonetic": "ahn-shahn-tay duh voo rahn-kohn-tray!",
+    "english": "Nice to meet you!",
+    "category": "Everyday Social",
+    "note": "Handy for meeting parents, teachers, or coaches."
+  },
+  {
+    "id": "soc-how-are-you",
+    "french": "Bonjour ! Comment ça va ?",
+    "phonetic": "bohn-zhoor! koh-mahn sah vah?",
+    "english": "Hello! How are you?",
+    "category": "Everyday Social",
+    "note": "Classic friendly greeting wherever you walk in."
+  },
+  {
+    "id": "soc-see-you-soon",
+    "french": "Merci beaucoup, à bientôt !",
+    "phonetic": "mair-see boh-koo, ah byahn-toh!",
+    "english": "Thank you very much, see you soon!",
+    "category": "Everyday Social",
+    "note": "Polite sign-off for regulars at your favorite café or park."
+  },
+  {
+    "id": "soc-sorry-practice",
+    "french": "Désolé, je pratique mon français !",
+    "phonetic": "day-zoh-lay, zhuh prah-teek mohn frahn-seh!",
+    "english": "Sorry, I'm practicing my French!",
+    "category": "Everyday Social",
+    "note": "Gently invites Montrealers to stay in French instead of switching to English."
+  }
+]
