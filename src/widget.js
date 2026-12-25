@@ -5,6 +5,7 @@ ObjC.import("Foundation");
 ObjC.import("WebKit");
 
 function run(argv) {
+  var appBootStartMs = Date.now();
   var args = [];
   if (argv && argv.length) {
     for (var i = 0; i < argv.length; i++) {
@@ -86,6 +87,72 @@ function run(argv) {
   var usagePath = dataDir + "/usage.json";
   var trackerPath = dataDir + "/tracker.json";
   var feedbackPath = dataDir + "/feedback.json";
+  var telemetryPath = appSupportDir + "/telemetry.json";
+
+  function loadTelemetry() {
+    if (selfTest) return [];
+    var raw = readTextFile(telemetryPath);
+    if (!raw) return [];
+    try {
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr.slice(0, 300) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  var telemetrySamples = loadTelemetry();
+
+  function saveTelemetry() {
+    if (selfTest) return;
+    try { writeTextFile(telemetryPath, JSON.stringify(telemetrySamples, null, 2), false); } catch (e) {}
+  }
+
+  function recordTelemetry(op, durationMs, meta) {
+    if (selfTest) return;
+    var dur = Math.max(0, Math.round(Number(durationMs || 0)));
+    telemetrySamples.unshift({
+      ts: new Date().toISOString(),
+      op: String(op),
+      durationMs: dur,
+      meta: meta || {}
+    });
+    if (telemetrySamples.length > 300) {
+      telemetrySamples = telemetrySamples.slice(0, 300);
+    }
+    saveTelemetry();
+    logEvent("INFO", "perf", { op: op, durationMs: dur, meta: meta || {} });
+  }
+
+  function summarizeTelemetry() {
+    var groups = {};
+    for (var i = 0; i < telemetrySamples.length; i++) {
+      var s = telemetrySamples[i];
+      if (!groups[s.op]) {
+        groups[s.op] = { op: s.op, count: 0, totalMs: 0, maxMs: 0, lastMs: s.durationMs, lastMeta: s.meta || {} };
+      }
+      var g = groups[s.op];
+      g.count += 1;
+      g.totalMs += Number(s.durationMs || 0);
+      if (s.durationMs > g.maxMs) g.maxMs = s.durationMs;
+    }
+    var order = ["app_startup", "icloud_sync", "companion_open", "speech_launch", "ollama_models", "llm_local", "llm_gemini"];
+    var out = [];
+    for (var j = 0; j < order.length; j++) {
+      var key = order[j];
+      if (groups[key]) {
+        out.push({
+          op: key,
+          count: groups[key].count,
+          lastMs: groups[key].lastMs,
+          avgMs: Math.round(groups[key].totalMs / groups[key].count),
+          maxMs: groups[key].maxMs,
+          lastMeta: groups[key].lastMeta
+        });
+      }
+    }
+    return out;
+  }
 
   function localDateKey(d) {
     var dt = d || new Date();
@@ -410,6 +477,7 @@ function run(argv) {
 
   function setupICloudSync() {
     if (selfTest || !syncActive) return;
+    var syncT0 = Date.now();
     try {
       ensureDir(dataDir);
       var syncFiles = ["history.json", "custom_phrases.json", "favorites.json"];
@@ -440,6 +508,7 @@ function run(argv) {
     } catch (e) {
       logEvent("WARN", "icloud_sync_setup_failed", String(e.message || e));
     }
+    recordTelemetry("icloud_sync", Date.now() - syncT0, { active: syncActive });
   }
   setupICloudSync();
 
@@ -1032,6 +1101,7 @@ function run(argv) {
   var activeGeminiMode = "chat"; // "chat" | "test" | "ollama_tags"
   var activeLLMProvider = "ollama";
   var activeTurnContext = null;
+  var activeRequestStartMs = 0;
   var ollamaModels = [];
 
   function syncMenuStates() {
@@ -1062,6 +1132,7 @@ function run(argv) {
 
   function speakText(text, slow) {
     stopSpeech();
+    var t0 = Date.now();
     try {
       var task = $.NSTask.alloc.init;
       task.launchPath = $("/usr/bin/say");
@@ -1074,6 +1145,7 @@ function run(argv) {
       task.arguments = $(cmdArgs);
       task.launch;
       activeSpeechTask = task;
+      recordTelemetry("speech_launch", Date.now() - t0, { voice: voiceName, slow: Boolean(slow) });
     } catch (e) {
       activeSpeechTask = null;
     }
@@ -1137,6 +1209,7 @@ function run(argv) {
       pricingTable: PRICING_TABLE,
       tracker: computeStreakStats(),
       feedback: feedback,
+      telemetry: summarizeTelemetry(),
       hasApiKey: Boolean(prefs.geminiApiKey && prefs.geminiApiKey.length > 0),
       activeTab: tabOverride || null,
       appVersion: appVersionInfo.version,
@@ -1199,6 +1272,7 @@ function run(argv) {
   }
 
   function openCompanionWindow(tabName) {
+    var openT0 = Date.now();
     activeTabOnOpen = tabName || "history";
     logEvent("INFO", "companion_open", { tab: activeTabOnOpen });
     ensureCompanionWindow();
@@ -1210,6 +1284,7 @@ function run(argv) {
     }
     app.activateIgnoringOtherApps(true);
     companionWindow.makeKeyAndOrderFront($());
+    recordTelemetry("companion_open", Date.now() - openT0, { tab: activeTabOnOpen });
   }
 
   // ---- Local Ollama + Gemini Cloud LLM Engine ----
@@ -1287,6 +1362,13 @@ function run(argv) {
     activeGeminiTask = task;
     activeGeminiOutPipe = outPipe;
     activeGeminiTempBody = tempBodyPath;
+    activeRequestStartMs = Date.now();
+
+    if (mode === "chat") {
+      var mName = provider === "ollama" ? (prefs.ollamaModel || "gemma4:26b-nvfp4") : (prefs.geminiModel || "gemini-flash-lite-latest");
+      logEvent("INFO", "llm_request_start", { provider: provider, model: mName });
+      sendEventToWebView({ type: "chatProgress", step: "sending", provider: provider, modelName: mName });
+    }
 
     $.NSNotificationCenter.defaultCenter.addObserverSelectorNameObject(
       controller,
@@ -1334,10 +1416,12 @@ function run(argv) {
       '  "phonetic": "Simple English-friendly hyphenated pronunciation (NO IPA)",\n' +
       '  "english": "Natural English meaning",\n' +
       '  "coaching": "Brief optional tip or gentle polish on what the user said (or empty string)",\n' +
-      '  "suggestions": [\n' +
-      '    { "french": "Short reply idea", "phonetic": "hyphenated phonetic", "english": "meaning" }\n' +
+      "  \"suggestions\": [\n" +
+      "    { \"french\": \"Short reply idea\", \"phonetic\": \"hyphenated phonetic\", \"english\": \"meaning\" }\n" +
       "  ]\n" +
-      "}"
+      "}\n" +
+      "Always provide EXACTLY 3 distinct, natural multiple-choice replies in \"suggestions\" " +
+      "(e.g., warm/enthusiastic, curious follow-up, and short casual)."
     );
   }
 
@@ -1718,6 +1802,38 @@ function run(argv) {
       case "voteFeedback":
         setFeedbackVote(payload);
         break;
+
+      case "resetTelemetry":
+        telemetrySamples = [];
+        saveTelemetry();
+        pushStateToWebView();
+        sendEventToWebView({ type: "toast", message: "Telemetry reset" });
+        break;
+
+      case "cancelLLM":
+        if (activeGeminiTask && !activeGeminiTask.isNil()) {
+          try { if (activeGeminiTask.isRunning) activeGeminiTask.terminate; } catch (e) {}
+        }
+        cleanupGeminiTask();
+        sendEventToWebView({ type: "chatCancelled" });
+        break;
+
+      case "switchTurnToGemini":
+        if (activeGeminiTask && !activeGeminiTask.isNil()) {
+          try { if (activeGeminiTask.isRunning) activeGeminiTask.terminate; } catch (e) {}
+        }
+        cleanupGeminiTask();
+        if (activeTurnContext && activeTurnContext.payload) {
+          var swPayload = {};
+          for (var sk in activeTurnContext.payload) {
+            if (Object.prototype.hasOwnProperty.call(activeTurnContext.payload, sk)) {
+              swPayload[sk] = activeTurnContext.payload[sk];
+            }
+          }
+          swPayload.forceProvider = "gemini";
+          runConversationTurn(swPayload);
+        }
+        break;
     }
   }
 
@@ -1959,7 +2075,7 @@ function run(argv) {
           safeCall("windowDidMove", function () {
             if (isProgrammaticMove) return;
             var sender = notification.object;
-            if (sender && companionWindow && sender === companionWindow) {
+            if (sender && companionWindow && Boolean(sender.isEqual(companionWindow))) {
               return;
             }
             var f = panel.frame;
@@ -1972,7 +2088,7 @@ function run(argv) {
       "windowShouldClose:": {
         types: ["bool", ["id"]],
         implementation: function (sender) {
-          if (companionWindow && sender === companionWindow) {
+          if (companionWindow && Boolean(sender.isEqual(companionWindow))) {
             companionWindow.orderOut($());
             return false;
           }
@@ -1993,12 +2109,18 @@ function run(argv) {
         implementation: function (notification) {
           safeCall("onGeminiTaskTerminated", function () {
             var task = notification.object;
-            if (!activeGeminiTask || task !== activeGeminiTask) return;
+            if (!activeGeminiTask) return;
+            var taskPid = -1;
+            var activePid = -2;
+            try { taskPid = Number(task.processIdentifier); } catch (e) {}
+            try { activePid = Number(activeGeminiTask.processIdentifier); } catch (e) {}
+            if (taskPid !== activePid) return;
             $.NSNotificationCenter.defaultCenter.removeObserverNameObject(
               controller,
               $.NSTaskDidTerminateNotification,
               task
             );
+            var elapsedMs = activeRequestStartMs ? (Date.now() - activeRequestStartMs) : 0;
 
             var rawOut = "";
             try {
@@ -2015,6 +2137,7 @@ function run(argv) {
             cleanupGeminiTask();
 
             if (mode === "ollama_tags") {
+              recordTelemetry("ollama_models", elapsedMs, {});
               try {
                 var tags = JSON.parse(rawOut);
                 if (tags && Array.isArray(tags.models)) {
@@ -2070,22 +2193,27 @@ function run(argv) {
               var modelName = provider === "ollama" ? prefs.ollamaModel : prefs.geminiModel;
               var inTok = 0;
               var outTok = 0;
+              var timingInfo = { totalMs: elapsedMs };
               if (provider === "ollama") {
                 inTok = Number(json.prompt_eval_count || 0);
                 outTok = Number(json.eval_count || 0);
+                timingInfo.loadMs = Math.round(Number(json.load_duration || 0) / 1e6);
+                timingInfo.promptMs = Math.round(Number(json.prompt_eval_duration || 0) / 1e6);
+                timingInfo.genMs = Math.round(Number(json.eval_duration || 0) / 1e6);
               } else {
                 var um = json.usageMetadata || {};
                 inTok = Number(um.promptTokenCount || 0);
                 outTok = Number(um.candidatesTokenCount || 0) + Number(um.thoughtsTokenCount || 0);
               }
+              recordTelemetry(provider === "ollama" ? "llm_local" : "llm_gemini", elapsedMs, timingInfo);
               recordUsageEvent(provider, modelName, inTok, outTok, mode, Boolean(ctx && ctx.isFallbackAttempt));
 
               if (mode === "test") {
-                logEvent("INFO", "llm_test_ok", { provider: provider, model: modelName });
+                logEvent("INFO", "llm_test_ok", { provider: provider, model: modelName, elapsedMs: elapsedMs });
                 pushStateToWebView();
                 sendEventToWebView({
                   type: "toast",
-                  message: (provider === "ollama" ? "Ollama connected (" + prefs.ollamaModel + ")" : "Gemini connected (" + prefs.geminiModel + ")") + "!"
+                  message: (provider === "ollama" ? "Ollama connected (" + prefs.ollamaModel + ")" : "Gemini connected (" + prefs.geminiModel + ")") + " · " + (elapsedMs / 1000).toFixed(1) + "s!"
                 });
                 return;
               }
@@ -2096,13 +2224,15 @@ function run(argv) {
                 return;
               }
               var turnObj = JSON.parse(text);
-              logEvent("INFO", "chat_turn_ok", { provider: provider, model: modelName, inTok: inTok, outTok: outTok, fellBack: Boolean(ctx && ctx.isFallbackAttempt), speaker: turnObj.speaker || "" });
+              logEvent("INFO", "chat_turn_ok", { provider: provider, model: modelName, inTok: inTok, outTok: outTok, elapsedMs: elapsedMs, fellBack: Boolean(ctx && ctx.isFallbackAttempt), speaker: turnObj.speaker || "" });
               pushStateToWebView();
               sendEventToWebView({
                 type: "chatReply",
                 data: turnObj,
                 provider: provider,
                 modelName: modelName,
+                latencyMs: elapsedMs,
+                timing: timingInfo,
                 fellBack: Boolean(ctx && ctx.isFallbackAttempt),
                 replaceIndex: (ctx && typeof ctx.replaceIndex === "number") ? ctx.replaceIndex : -1
               });
@@ -2323,6 +2453,7 @@ function run(argv) {
   renderPhrase(pickNextPhrase(), false, true);
   panel.orderFrontRegardless;
   scheduleTimer();
+  recordTelemetry("app_startup", Date.now() - appBootStartMs, { version: appVersionInfo.version });
 
   app.run;
 }

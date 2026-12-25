@@ -533,6 +533,100 @@
     font-size: 12px;
     color: var(--text-secondary);
   }
+
+  /* Live Progress Card */
+  .progress-card {
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    padding: 13px 15px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+  }
+  .progress-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .progress-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 650;
+    font-size: 13px;
+  }
+  .pulse-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 1.1s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.8); }
+  }
+  .progress-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .progress-step.done { color: var(--success); }
+  .progress-step.active { color: var(--text); font-weight: 550; }
+  .progress-note {
+    font-size: 11.5px;
+    color: var(--text-tertiary);
+    margin-top: 6px;
+  }
+
+  /* Multiple Choice Reply Cards */
+  .mc-label {
+    font-size: 11px;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+    margin: 4px 0 6px;
+    width: 100%;
+  }
+  .mc-choice {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-accent);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 10px 13px;
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+    transition: border-color 0.12s ease, transform 0.08s ease;
+  }
+  .mc-choice:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .mc-left { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+  .mc-key {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .mc-fr { font-size: 14px; font-weight: 650; }
+  .mc-ph { font-size: 12px; font-style: italic; color: var(--accent); }
+  .mc-en { font-size: 12px; color: var(--text-secondary); }
 </style>
 </head>
 <body>
@@ -602,7 +696,7 @@
           </div>
         </div>
         <div style="font-size:12.5px;color:var(--text-secondary);">
-          Pick a real-life Montreal or home scene to practice a short back-and-forth conversation, guided by your coaching rules in <strong>Settings</strong>.
+          Pick a scene → listen to what they say → <strong>tap a choice below to reply</strong> (no typing needed).
         </div>
       </div>
 
@@ -626,11 +720,27 @@
       </div>
 
       <div id="chat-thread" class="chat-thread"></div>
+      <div id="chat-progress" class="progress-card" style="display:none;">
+        <div class="progress-head">
+          <div class="progress-title">
+            <span class="pulse-dot"></span>
+            <span id="progress-label">Preparing prompt…</span>
+          </div>
+          <span class="timestamp" id="progress-elapsed">0.0s</span>
+        </div>
+        <div class="progress-steps" id="progress-steps"></div>
+        <div class="progress-note" id="progress-note" style="display:none;"></div>
+        <div class="actions" style="margin-top:10px;">
+          <button class="btn primary" id="btn-switch-gemini" style="display:none;">⚡ Switch to Gemini Now</button>
+          <button class="btn ghost" id="btn-cancel-chat">Cancel</button>
+        </div>
+      </div>
       <div id="chat-suggestions" class="suggestions"></div>
       <div id="chat-error" class="error-box" style="display:none;"></div>
 
+      <div style="font-size:11px;color:var(--text-tertiary);margin:6px 0 4px;">Or type your own reply (optional):</div>
       <div class="composer">
-        <input type="text" id="chat-input" placeholder="Reply in French or English… (Enter to send)" />
+        <input type="text" id="chat-input" placeholder="Type in French or English…" />
         <button class="btn primary" id="btn-send-chat">Send</button>
       </div>
     </section>
@@ -714,6 +824,25 @@
         <div class="timestamp" style="margin-top:8px;">
           Local Ollama savings are estimated conservatively using the <code>gemini-flash-lite-latest</code> rate.
         </div>
+      </div>
+
+      <div class="card" style="margin-bottom: 16px;">
+        <div class="card-header">
+          <span class="section-title" style="margin:0;">⏱ Performance Telemetry</span>
+          <button class="btn ghost" id="btn-reset-telemetry">Reset</button>
+        </div>
+        <table class="pricing-table">
+          <thead>
+            <tr>
+              <th>Operation</th>
+              <th>Runs</th>
+              <th>Last</th>
+              <th>Avg</th>
+              <th>Max</th>
+            </tr>
+          </thead>
+          <tbody id="telemetry-tbody"></tbody>
+        </table>
       </div>
 
       <div class="section-head">
@@ -914,6 +1043,7 @@
     pricingTable: [],
     tracker: { readToday: false, currentStreak: 0, bestStreak: 0, totalDays: 0, readIdsToday: [], last14Days: [] },
     feedback: {},
+    telemetry: [],
     hasApiKey: false,
     activeTab: "history"
   };
@@ -1042,9 +1172,10 @@
         var d = m.data;
         var b = document.createElement("div");
         b.className = "bubble-ai";
+        var latStr = m.latencyMs ? " · " + (m.latencyMs / 1000).toFixed(1) + "s" : "";
         var srcLabel = m.provider === "gemini"
-          ? "☁️ Gemini · " + (m.modelName || "gemini-flash-lite-latest") + (m.fellBack ? " · fallback" : "")
-          : "🖥️ Local · " + (m.modelName || "ollama");
+          ? "☁️ Gemini · " + (m.modelName || "gemini-flash-lite-latest") + (m.fellBack ? " · fallback" : "") + latStr
+          : "🖥️ Local · " + (m.modelName || "ollama") + latStr;
         var html =
           '<div class="card-header" style="margin-bottom:4px;">' +
             '<span class="badge">' + esc(d.speaker || "Coach") + '</span>' +
@@ -1115,13 +1246,112 @@
     var el = document.getElementById("chat-suggestions");
     el.innerHTML = "";
     if (!Array.isArray(list) || list.length === 0) return;
-    list.forEach(function(s) {
+    var label = document.createElement("div");
+    label.className = "mc-label";
+    label.textContent = "Choose your reply (tap to respond):";
+    el.appendChild(label);
+
+    var letters = ["A", "B", "C", "D"];
+    list.forEach(function(s, i) {
       if (!s || !s.french) return;
-      var btn = document.createElement("button");
-      btn.className = "suggestion-btn";
-      btn.innerHTML = '<strong>' + esc(s.french) + '</strong><span class="s-ph">' + esc(s.phonetic || "") + ' · ' + esc(s.english || "") + '</span>';
-      btn.onclick = function() { sendUserChatTurn(s.french); };
-      el.appendChild(btn);
+      var card = document.createElement("div");
+      card.className = "mc-choice";
+      card.innerHTML =
+        '<div class="mc-left">' +
+          '<div class="mc-key">' + (letters[i] || (i + 1)) + '</div>' +
+          '<div>' +
+            '<div class="mc-fr">' + esc(s.french) + '</div>' +
+            '<div class="mc-ph">' + esc(s.phonetic || "") + '</div>' +
+            '<div class="mc-en">' + esc(s.english || "") + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<button class="btn ghost" data-preview="1" title="Listen first">🔊</button>';
+      card.onclick = function() { sendUserChatTurn(s.french); };
+      card.querySelector('[data-preview="1"]').onclick = function(e) {
+        e.stopPropagation();
+        sendToApp("speak", { text: s.french, slow: false });
+      };
+      el.appendChild(card);
+    });
+  }
+
+  var progressTimer = null;
+  var progressStartMs = 0;
+
+  function showChatProgress(provider, modelName) {
+    stopChatProgress();
+    progressStartMs = Date.now();
+    var card = document.getElementById("chat-progress");
+    card.style.display = "block";
+    var isLocal = provider === "ollama";
+    document.getElementById("progress-label").textContent = isLocal
+      ? "Running locally on " + (modelName || "Ollama")
+      : "Calling Gemini Cloud (" + (modelName || "gemini-flash-lite-latest") + ")";
+    document.getElementById("progress-steps").innerHTML =
+      '<div class="progress-step done">✓ Prepared Québec French prompt &amp; guidelines</div>' +
+      '<div class="progress-step active">⏳ Waiting for ' + (isLocal ? "Local Ollama" : "Gemini Cloud") + ' response…</div>' +
+      '<div class="progress-step">○ Parsing reply &amp; multiple-choice options</div>';
+    document.getElementById("progress-note").style.display = "none";
+    document.getElementById("btn-switch-gemini").style.display = isLocal ? "inline-flex" : "none";
+    progressTimer = setInterval(function() {
+      var secs = (Date.now() - progressStartMs) / 1000;
+      document.getElementById("progress-elapsed").textContent = secs.toFixed(1) + "s";
+      if (isLocal && secs >= 3) {
+        var note = document.getElementById("progress-note");
+        note.textContent = "Loading the 16 GB local model into memory — first turn can take longer.";
+        note.style.display = "block";
+      }
+    }, 100);
+    var scroller = document.querySelector(".content");
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+  }
+
+  function stopChatProgress() {
+    if (progressTimer) {
+      clearInterval(progressTimer);
+      progressTimer = null;
+    }
+    var card = document.getElementById("chat-progress");
+    if (card) card.style.display = "none";
+  }
+
+  function formatMs(ms) {
+    var n = Number(ms || 0);
+    if (n < 1000) return n + " ms";
+    return (n / 1000).toFixed(2) + " s";
+  }
+
+  function renderTelemetry() {
+    var tbody = document.getElementById("telemetry-tbody");
+    if (!tbody) return;
+    tbody.innerHTML = "";
+    var rows = state.telemetry || [];
+    if (rows.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="timestamp">No timing samples yet.</td></tr>';
+      return;
+    }
+    var labels = {
+      app_startup: "App startup",
+      icloud_sync: "iCloud Drive sync",
+      companion_open: "Open companion window",
+      speech_launch: "Speak audio launch",
+      ollama_models: "Ollama model scan",
+      llm_local: "Practice turn (Local)",
+      llm_gemini: "Practice turn (Gemini)"
+    };
+    rows.forEach(function(r) {
+      var extra = "";
+      if (r.op === "llm_local" && r.lastMeta && (r.lastMeta.loadMs || r.lastMeta.genMs)) {
+        extra = ' <span class="timestamp">(load ' + formatMs(r.lastMeta.loadMs) + ', gen ' + formatMs(r.lastMeta.genMs) + ')</span>';
+      }
+      var tr = document.createElement("tr");
+      tr.innerHTML =
+        "<td><strong>" + esc(labels[r.op] || r.op) + "</strong>" + extra + "</td>" +
+        "<td>" + r.count + "</td>" +
+        "<td>" + formatMs(r.lastMs) + "</td>" +
+        "<td>" + formatMs(r.avgMs) + "</td>" +
+        "<td>" + formatMs(r.maxMs) + "</td>";
+      tbody.appendChild(tr);
     });
   }
 
@@ -1492,6 +1722,7 @@
 
   function renderUsage() {
     renderTrackerAndFeedback();
+    renderTelemetry();
     var u = state.usage || { totals: {}, events: [] };
     var allEvents = u.events || [];
     var cutoff = getUsageRangeCutoffMs(usageRange);
@@ -1597,9 +1828,19 @@
     } else if (event.type === "chatLoading") {
       var btn = document.getElementById("btn-send-chat");
       btn.disabled = true;
-      btn.textContent = event.provider === "ollama" ? "Thinking locally…" : "Thinking…";
+      btn.textContent = "Working…";
       document.getElementById("chat-error").style.display = "none";
+      showChatProgress(event.provider, event.provider === "ollama" ? state.prefs.ollamaModel : state.prefs.geminiModel);
+    } else if (event.type === "chatProgress") {
+      showChatProgress(event.provider, event.modelName);
+    } else if (event.type === "chatCancelled") {
+      stopChatProgress();
+      var btnC = document.getElementById("btn-send-chat");
+      btnC.disabled = false;
+      btnC.textContent = "Send";
+      showToast("Cancelled");
     } else if (event.type === "chatReply") {
+      stopChatProgress();
       var btn2 = document.getElementById("btn-send-chat");
       btn2.disabled = false;
       btn2.textContent = "Send";
@@ -1611,6 +1852,7 @@
         data: d,
         provider: event.provider || "ollama",
         modelName: event.modelName || "",
+        latencyMs: event.latencyMs || 0,
         fellBack: Boolean(event.fellBack),
         turnRequest: (replaceIdx >= 0 && chatMessages[replaceIdx]) ? chatMessages[replaceIdx].turnRequest : lastTurnRequest
       };
@@ -1624,6 +1866,7 @@
         renderSuggestions(d.suggestions || []);
       }
     } else if (event.type === "chatError") {
+      stopChatProgress();
       var btn3 = document.getElementById("btn-send-chat");
       btn3.disabled = false;
       btn3.textContent = "Send";
@@ -1773,6 +2016,17 @@
     if (confirm("Reset all tracked token usage and cost statistics?")) {
       sendToApp("resetUsage");
     }
+  };
+  document.getElementById("btn-reset-telemetry").onclick = function() {
+    if (confirm("Reset performance telemetry samples?")) {
+      sendToApp("resetTelemetry");
+    }
+  };
+  document.getElementById("btn-cancel-chat").onclick = function() {
+    sendToApp("cancelLLM");
+  };
+  document.getElementById("btn-switch-gemini").onclick = function() {
+    sendToApp("switchTurnToGemini");
   };
   document.querySelectorAll("#usage-range-chips .chip").forEach(function(chip) {
     chip.onclick = function() {
