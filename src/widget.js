@@ -932,6 +932,7 @@ function run(argv) {
   readBtn.toolTip = $("Mark today's phrase as read to keep your streak");
   effectView.addSubview(readBtn);
 
+  var copyBtn = makeIconButton("doc.on.doc", "Copy phrase to clipboard");
   var thumbUpBtn = makeIconButton("hand.thumbsup", "Helpful phrase");
   var thumbDownBtn = makeIconButton("hand.thumbsdown", "Less helpful phrase");
 
@@ -1053,11 +1054,12 @@ function run(argv) {
     englishLabel.frame = $.NSMakeRect(PAD_X, englishBottom, CONTENT_WIDTH, englishH);
     cursorTop = englishBottom - GAP_ENGLISH_TO_FOOTER;
 
-    // Footer row (Mark Read + Thumbs Up/Down)
+    // Footer row (Mark Read + Copy + Thumbs Up/Down)
     var footerBottom = cursorTop - FOOTER_HEIGHT;
     readBtn.frame = $.NSMakeRect(PAD_X - 2, footerBottom, 165, FOOTER_HEIGHT);
     thumbDownBtn.frame = $.NSMakeRect(rightEdge - btnSize, footerBottom, btnSize, FOOTER_HEIGHT);
     thumbUpBtn.frame = $.NSMakeRect(rightEdge - btnSize * 2 - btnGap, footerBottom, btnSize, FOOTER_HEIGHT);
+    copyBtn.frame = $.NSMakeRect(rightEdge - btnSize * 3 - btnGap * 2, footerBottom, btnSize, FOOTER_HEIGHT);
     syncFooterButtons();
 
     // Keep top-left anchor fixed while resizing height
@@ -1092,6 +1094,7 @@ function run(argv) {
   // ---- Retained mutable state ----
   var activeSpeechTask = null;
   var rotationTimer = null;
+  var copyResetTimer = null;
   var desktopMenuItems = [];
   var floatingMenuItems = [];
   var intervalMenuItems = [];
@@ -1906,7 +1909,7 @@ function run(argv) {
         implementation: function (recognizer) {
           safeCall("onCardClick", function () {
             var loc = recognizer.locationInView(effectView);
-            var btns = [openAppBtn, speakBtn, nextBtn, readBtn, thumbUpBtn, thumbDownBtn];
+            var btns = [openAppBtn, speakBtn, nextBtn, readBtn, copyBtn, thumbUpBtn, thumbDownBtn];
             for (var i = 0; i < btns.length; i++) {
               var bf = btns[i].frame;
               if (
@@ -1948,7 +1951,38 @@ function run(argv) {
               currentPhrase.phonetic +
               ") — " +
               currentPhrase.english;
-            copyToClipboard(formatted);
+            if (copyToClipboard(formatted)) {
+              var okImg = $.NSImage.imageWithSystemSymbolNameAccessibilityDescription($("checkmark"), $("Copied"));
+              if (okImg && !okImg.isNil()) {
+                copyBtn.image = okImg.imageWithSymbolConfiguration(symbolConfig);
+              }
+              copyBtn.contentTintColor = $.NSColor.systemGreenColor;
+              if (copyResetTimer && !copyResetTimer.isNil()) {
+                copyResetTimer.invalidate;
+              }
+              if (!selfTest) {
+                copyResetTimer = $.NSTimer.scheduledTimerWithTimeIntervalTargetSelectorUserInfoRepeats(
+                  1.2,
+                  controller,
+                  "resetCopyIcon:",
+                  $(),
+                  false
+                );
+              }
+            }
+          });
+        }
+      },
+      "resetCopyIcon:": {
+        types: ["void", ["id"]],
+        implementation: function () {
+          safeCall("resetCopyIcon", function () {
+            var docImg = $.NSImage.imageWithSystemSymbolNameAccessibilityDescription($("doc.on.doc"), $("Copy phrase to clipboard"));
+            if (docImg && !docImg.isNil()) {
+              copyBtn.image = docImg.imageWithSymbolConfiguration(symbolConfig);
+            }
+            copyBtn.contentTintColor = $.NSColor.secondaryLabelColor;
+            copyResetTimer = null;
           });
         }
       },
@@ -2279,6 +2313,8 @@ function run(argv) {
   nextBtn.action = "nextPhrase:";
   readBtn.target = controller;
   readBtn.action = "markRead:";
+  copyBtn.target = controller;
+  copyBtn.action = "copyPhrase:";
   thumbUpBtn.target = controller;
   thumbUpBtn.action = "voteUp:";
   thumbDownBtn.target = controller;
