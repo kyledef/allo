@@ -1279,6 +1279,15 @@ function run(argv) {
     var html = readTextFile(appHtmlPath);
     if (!html) {
       html = "<html><body style='font-family:-apple-system;padding:24px;'>Could not load app.html</body></html>";
+    } else {
+      try {
+        var iconPath = resourcesDir + "/allo-icon.png";
+        var iconData = $.NSData.dataWithContentsOfFile($(iconPath));
+        if (iconData && !iconData.isNil()) {
+          var b64 = ObjC.unwrap(iconData.base64EncodedStringWithOptions(0));
+          html = html.replace('src="allo-icon.png"', 'src="data:image/png;base64,' + b64 + '"');
+        }
+      } catch (e) {}
     }
     webView.loadHTMLStringBaseURL(
       $(html),

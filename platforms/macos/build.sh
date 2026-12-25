@@ -133,5 +133,6 @@ echo "Built $APP_DIR (v$APP_VERSION)"
 if [[ "${1:-}" == "--install" ]]; then
   rm -rf "/Applications/Allo.app" "/Applications/FrenchPhraseWidget.app"
   cp -R "$APP_DIR" "/Applications/Allo.app"
+  touch "/Applications/Allo.app"
   echo "Installed to /Applications/Allo.app"
 fi
