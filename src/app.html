@@ -549,8 +549,9 @@
           <div class="form-row">
             <label for="setting-model">Gemini Model</label>
             <select id="setting-model">
-              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Recommended)</option>
-              <option value="gemini-3.5-flash">gemini-3.5-flash</option>
+              <option value="gemini-flash-lite-latest">gemini-flash-lite-latest (Cheapest &amp; Fastest)</option>
+              <option value="gemini-flash-latest">gemini-flash-latest (Balanced)</option>
+              <option value="gemini-pro-latest">gemini-pro-latest (Highest Quality)</option>
             </select>
           </div>
         </div>
@@ -661,7 +662,7 @@
       llmProvider: "ollama",
       ollamaUrl: "http://127.0.0.1:11434",
       ollamaModel: "gemma4:26b-nvfp4",
-      geminiModel: "gemini-3.5-flash-lite",
+      geminiModel: "gemini-flash-lite-latest",
       guidelines: ""
     },
     defaultGuidelines: "",
@@ -977,7 +978,7 @@
   function updateEngineBadge() {
     var badge = document.getElementById("engine-badge");
     if (state.prefs.llmProvider === "gemini") {
-      badge.textContent = "☁️ Gemini · " + (state.prefs.geminiModel || "gemini-3.5-flash-lite");
+      badge.textContent = "☁️ Gemini · " + (state.prefs.geminiModel || "gemini-flash-lite-latest");
     } else {
       badge.textContent = "🖥️ Local Ollama · " + (state.prefs.ollamaModel || "gemma4:26b-nvfp4");
     }
@@ -1003,7 +1004,7 @@
     });
     sel.value = state.prefs.ollamaModel || models[0];
 
-    document.getElementById("setting-model").value = state.prefs.geminiModel || "gemini-3.5-flash-lite";
+    document.getElementById("setting-model").value = state.prefs.geminiModel || "gemini-flash-lite-latest";
     document.getElementById("setting-voice").value = state.prefs.voice || "Amélie";
     document.getElementById("setting-window-mode").value = state.prefs.floating ? "floating" : "desktop";
     document.getElementById("setting-interval").value = String(

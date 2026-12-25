@@ -215,7 +215,7 @@ function run(argv) {
       ollamaUrl: "http://127.0.0.1:11434",
       ollamaModel: "gemma4:26b-nvfp4",
       geminiApiKey: "",
-      geminiModel: "gemini-3.5-flash-lite",
+      geminiModel: "gemini-flash-lite-latest",
       guidelines: DEFAULT_GUIDELINES
     };
   }
@@ -229,9 +229,9 @@ function run(argv) {
       var gm = (typeof p.geminiModel === "string" && p.geminiModel.trim())
         ? p.geminiModel.trim()
         : defaults.geminiModel;
-      // Migrate deprecated 2.5 models that return 404 for new keys
-      if (gm === "gemini-2.5-flash" || gm === "gemini-2.5-flash-lite") {
-        gm = "gemini-3.5-flash-lite";
+      // Migrate pinned older models to the rolling Flash-Lite alias
+      if (gm === "gemini-2.5-flash" || gm === "gemini-2.5-flash-lite" || gm === "gemini-3.5-flash-lite") {
+        gm = "gemini-flash-lite-latest";
       }
       return {
         x: typeof p.x === "number" && isFinite(p.x) ? p.x : defaults.x,
@@ -1046,7 +1046,7 @@ function run(argv) {
       });
       return;
     }
-    var gModel = prefs.geminiModel || "gemini-3.5-flash-lite";
+    var gModel = prefs.geminiModel || "gemini-flash-lite-latest";
     var gUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + gModel + ":generateContent";
     var gContents = [];
     for (var j = 0; j < historyMsgs.length; j++) {
@@ -1101,7 +1101,7 @@ function run(argv) {
       sendEventToWebView({ type: "toast", message: "Paste your Gemini API key first" });
       return;
     }
-    var gModel = (payload && payload.model && payload.model.trim()) ? payload.model.trim() : prefs.geminiModel;
+    var gModel = (payload && payload.model && payload.model.trim()) ? payload.model.trim() : (prefs.geminiModel || "gemini-flash-lite-latest");
     var gUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + gModel + ":generateContent";
     sendEventToWebView({ type: "toast", message: "Testing Gemini (" + gModel + ")…" });
     launchCurlPost(
