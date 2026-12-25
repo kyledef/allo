@@ -507,6 +507,32 @@
   .btn.vote-up.active { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
   .btn.vote-down.active { color: var(--danger); border-color: var(--danger); background: rgba(198,40,40,0.1); }
   .btn.read-done { color: var(--success); border-color: var(--success); background: rgba(27,127,70,0.12); }
+
+  /* Search & Pagination */
+  .page-size-select {
+    font-size: 12px;
+    padding: 6px 8px;
+    border-radius: 9px;
+    flex-shrink: 0;
+  }
+  .list-meta {
+    font-size: 11.5px;
+    color: var(--text-tertiary);
+    margin: 0 0 8px;
+  }
+  .pagination-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .pagination-info {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
 </style>
 </head>
 <body>
@@ -534,16 +560,35 @@
         <span class="section-title">Previously Shown on Widget</span>
         <button class="btn ghost" id="btn-clear-history">Clear History</button>
       </div>
+      <div class="search-row">
+        <input type="text" id="history-search" class="search-input" placeholder="Search history (French, phonetic, English, category)…" />
+        <button class="btn ghost" id="btn-clear-history-search" style="display:none;">Clear</button>
+        <select id="history-page-size" class="page-size-select">
+          <option value="10" selected>10 / page</option>
+          <option value="25">25 / page</option>
+          <option value="50">50 / page</option>
+        </select>
+      </div>
+      <div id="history-meta" class="list-meta"></div>
       <div id="history-list" class="phrase-list"></div>
+      <div id="history-pagination" class="pagination-bar" style="display:none;"></div>
     </section>
 
     <!-- ALL PHRASES TAB -->
     <section id="tab-phrases" class="panel">
       <div class="search-row">
         <input type="text" id="phrase-search" class="search-input" placeholder="Search French, phonetic, English, or Montreal notes…" />
+        <button class="btn ghost" id="btn-clear-phrase-search" style="display:none;">Clear</button>
+        <select id="phrases-page-size" class="page-size-select">
+          <option value="10" selected>10 / page</option>
+          <option value="25">25 / page</option>
+          <option value="50">50 / page</option>
+        </select>
       </div>
       <div id="category-chips" class="chips"></div>
+      <div id="phrases-meta" class="list-meta"></div>
       <div id="all-phrases-list" class="phrase-list"></div>
+      <div id="phrases-pagination" class="pagination-bar" style="display:none;"></div>
     </section>
 
     <!-- PRACTICE (CONVERSATIONAL) TAB -->
@@ -874,6 +919,10 @@
   };
 
   var selectedCategory = "All";
+  var historyPage = 1;
+  var historyPageSize = 10;
+  var phrasesPage = 1;
+  var phrasesPageSize = 10;
   var activeScenario = null;
   var activeStarterPhrase = null;
   var chatMessages = []; // { role: "user"|"assistant", content: string, data?: obj }
@@ -1140,20 +1189,81 @@
     return card;
   }
 
+  function renderPagination(containerEl, currentPage, totalPages, totalItems, onPageChange) {
+    if (!containerEl) return;
+    if (totalPages <= 1) {
+      containerEl.style.display = "none";
+      containerEl.innerHTML = "";
+      return;
+    }
+    containerEl.style.display = "flex";
+    containerEl.innerHTML =
+      '<button class="btn" data-pg="prev"' + (currentPage <= 1 ? " disabled" : "") + '>← Prev</button>' +
+      '<span class="pagination-info">Page ' + currentPage + ' of ' + totalPages + ' (' + totalItems + ' total)</span>' +
+      '<button class="btn" data-pg="next"' + (currentPage >= totalPages ? " disabled" : "") + '>Next →</button>';
+    containerEl.querySelector('[data-pg="prev"]').onclick = function() {
+      if (currentPage > 1) {
+        onPageChange(currentPage - 1);
+        var scroller = document.querySelector(".content");
+        if (scroller) scroller.scrollTop = 0;
+      }
+    };
+    containerEl.querySelector('[data-pg="next"]').onclick = function() {
+      if (currentPage < totalPages) {
+        onPageChange(currentPage + 1);
+        var scroller = document.querySelector(".content");
+        if (scroller) scroller.scrollTop = 0;
+      }
+    };
+  }
+
   function renderHistory() {
     var curEl = document.getElementById("current-phrase-card");
     curEl.innerHTML = "";
     if (state.currentPhrase) curEl.appendChild(createPhraseCard(state.currentPhrase, { featured: true }));
 
+    var query = (document.getElementById("history-search").value || "").trim().toLowerCase();
+    document.getElementById("btn-clear-history-search").style.display = query ? "inline-flex" : "none";
+
+    var allItems = state.history || [];
+    var filtered = query
+      ? allItems.filter(function(h) {
+          var hay = (h.french + " " + h.phonetic + " " + h.english + " " + h.category + " " + (h.note || "")).toLowerCase();
+          return hay.indexOf(query) !== -1;
+        })
+      : allItems;
+
     var listEl = document.getElementById("history-list");
+    var metaEl = document.getElementById("history-meta");
+    var pgEl = document.getElementById("history-pagination");
     listEl.innerHTML = "";
-    var items = state.history || [];
-    if (items.length === 0) {
+
+    if (allItems.length === 0) {
+      metaEl.textContent = "";
       listEl.innerHTML = '<div class="empty">No previous phrases yet. Click <strong>Next Phrase</strong> to start building your history.</div>';
+      renderPagination(pgEl, 1, 1, 0, function() {});
       return;
     }
-    items.forEach(function(h) {
+    if (filtered.length === 0) {
+      metaEl.textContent = "0 matching entries";
+      listEl.innerHTML = '<div class="empty">No history entries match "' + esc(query) + '".</div>';
+      renderPagination(pgEl, 1, 1, 0, function() {});
+      return;
+    }
+
+    var totalPages = Math.max(1, Math.ceil(filtered.length / historyPageSize));
+    if (historyPage > totalPages) historyPage = totalPages;
+    if (historyPage < 1) historyPage = 1;
+    var start = (historyPage - 1) * historyPageSize;
+    var slice = filtered.slice(start, start + historyPageSize);
+    metaEl.textContent = "Showing " + (start + 1) + "–" + (start + slice.length) + " of " + filtered.length;
+
+    slice.forEach(function(h) {
       listEl.appendChild(createPhraseCard(h, { timestamp: formatRelativeTime(h.shownAt) }));
+    });
+    renderPagination(pgEl, historyPage, totalPages, filtered.length, function(nextPg) {
+      historyPage = nextPg;
+      renderHistory();
     });
   }
 
@@ -1189,6 +1299,7 @@
       b.textContent = c.label;
       b.onclick = function() {
         selectedCategory = c.key;
+        phrasesPage = 1;
         renderCategoryChips();
         renderAllPhrases();
       };
@@ -1198,7 +1309,10 @@
 
   function renderAllPhrases() {
     var query = (document.getElementById("phrase-search").value || "").trim().toLowerCase();
+    document.getElementById("btn-clear-phrase-search").style.display = query ? "inline-flex" : "none";
     var listEl = document.getElementById("all-phrases-list");
+    var metaEl = document.getElementById("phrases-meta");
+    var pgEl = document.getElementById("phrases-pagination");
     listEl.innerHTML = "";
 
     var combined = (state.customPhrases || []).concat(state.phrases || []);
@@ -1216,10 +1330,24 @@
     });
 
     if (filtered.length === 0) {
+      metaEl.textContent = "0 matching phrases";
       listEl.innerHTML = '<div class="empty">No matching phrases found.</div>';
+      renderPagination(pgEl, 1, 1, 0, function() {});
       return;
     }
-    filtered.forEach(function(p) { listEl.appendChild(createPhraseCard(p, { allowDelete: true })); });
+
+    var totalPages = Math.max(1, Math.ceil(filtered.length / phrasesPageSize));
+    if (phrasesPage > totalPages) phrasesPage = totalPages;
+    if (phrasesPage < 1) phrasesPage = 1;
+    var start = (phrasesPage - 1) * phrasesPageSize;
+    var slice = filtered.slice(start, start + phrasesPageSize);
+    metaEl.textContent = "Showing " + (start + 1) + "–" + (start + slice.length) + " of " + filtered.length;
+
+    slice.forEach(function(p) { listEl.appendChild(createPhraseCard(p, { allowDelete: true })); });
+    renderPagination(pgEl, phrasesPage, totalPages, filtered.length, function(nextPg) {
+      phrasesPage = nextPg;
+      renderAllPhrases();
+    });
   }
 
   function updateEngineBadge() {
@@ -1510,7 +1638,34 @@
   document.querySelectorAll(".tab-btn").forEach(function(btn) {
     btn.onclick = function() { switchTab(btn.getAttribute("data-tab")); };
   });
-  document.getElementById("phrase-search").oninput = renderAllPhrases;
+  document.getElementById("phrase-search").oninput = function() {
+    phrasesPage = 1;
+    renderAllPhrases();
+  };
+  document.getElementById("btn-clear-phrase-search").onclick = function() {
+    document.getElementById("phrase-search").value = "";
+    phrasesPage = 1;
+    renderAllPhrases();
+  };
+  document.getElementById("phrases-page-size").onchange = function() {
+    phrasesPageSize = Number(this.value) || 10;
+    phrasesPage = 1;
+    renderAllPhrases();
+  };
+  document.getElementById("history-search").oninput = function() {
+    historyPage = 1;
+    renderHistory();
+  };
+  document.getElementById("btn-clear-history-search").onclick = function() {
+    document.getElementById("history-search").value = "";
+    historyPage = 1;
+    renderHistory();
+  };
+  document.getElementById("history-page-size").onchange = function() {
+    historyPageSize = Number(this.value) || 10;
+    historyPage = 1;
+    renderHistory();
+  };
   document.getElementById("btn-clear-history").onclick = function() {
     if (state.history.length > 0 && confirm("Clear all previously shown phrases from history?")) {
       sendToApp("clearHistory");
