@@ -14,4 +14,5 @@ Shared files live in **`iCloud Drive/Allo/`** (macOS / iOS / iPadOS) or **`Googl
 | `prefs.json` | Local per device (`0600`) | Window position, refresh schedule, voice, AI provider, API key (never committed or synced) |
 | `telemetry.json` | Local per device | Rolling 300 timing samples (`app_startup`, `icloud_sync`, `llm_local`, `llm_gemini`, etc.) |
 | `logs/app.log` | Local per device | Structured logs & redacted stderr; rotates at 512 KB |
+| `logs/metrics.jsonl` | Local per device | Append-only JSON Lines (`type: "perf" | "usage"`) for long-term mining with `jq`, DuckDB, or pandas |
 | `logs/crash.log` | Local per device | Non-zero exit records + archived `osascript-*.ips` crash reports |

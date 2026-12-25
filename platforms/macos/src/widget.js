@@ -76,6 +76,7 @@ function run(argv) {
   var appSupportDir = homeDir + "/Library/Application Support/Allo";
   var logsDir = appSupportDir + "/logs";
   var logFilePath = logsDir + "/app.log";
+  var metricsJsonlPath = logsDir + "/metrics.jsonl";
   var prefsPath = appSupportDir + "/prefs.json";
   var iCloudRoot = homeDir + "/Library/Mobile Documents/com~apple~CloudDocs";
   var iCloudAvailable = Boolean(fileManager.fileExistsAtPath($(iCloudRoot)));
@@ -109,11 +110,31 @@ function run(argv) {
     try { writeTextFile(telemetryPath, JSON.stringify(telemetrySamples, null, 2), false); } catch (e) {}
   }
 
+  function appendMetricsJsonl(record) {
+    if (selfTest) return;
+    try {
+      ensureDir(logsDir);
+      var line = JSON.stringify(record) + "\n";
+      var data = $.NSString.stringWithString($(line)).dataUsingEncoding($.NSUTF8StringEncoding);
+      if (!fileManager.fileExistsAtPath($(metricsJsonlPath))) {
+        fileManager.createFileAtPathContentsAttributes($(metricsJsonlPath), data, $({}));
+      } else {
+        var fh = $.NSFileHandle.fileHandleForWritingAtPath($(metricsJsonlPath));
+        if (fh && !fh.isNil()) {
+          fh.seekToEndOfFile;
+          fh.writeData(data);
+          fh.closeFile;
+        }
+      }
+    } catch (e) {}
+  }
+
   function recordTelemetry(op, durationMs, meta) {
     if (selfTest) return;
     var dur = Math.max(0, Math.round(Number(durationMs || 0)));
+    var ts = new Date().toISOString();
     telemetrySamples.unshift({
-      ts: new Date().toISOString(),
+      ts: ts,
       op: String(op),
       durationMs: dur,
       meta: meta || {}
@@ -122,6 +143,14 @@ function run(argv) {
       telemetrySamples = telemetrySamples.slice(0, 300);
     }
     saveTelemetry();
+    appendMetricsJsonl({
+      ts: ts,
+      type: "perf",
+      version: (typeof appVersionInfo !== "undefined" && appVersionInfo.version) ? appVersionInfo.version : "",
+      op: String(op),
+      durationMs: dur,
+      meta: meta || {}
+    });
     logEvent("INFO", "perf", { op: op, durationMs: dur, meta: meta || {} });
   }
 
@@ -645,7 +674,7 @@ function run(argv) {
       usage.totals.geminiOutputTokens += outTok;
       usage.totals.costSpentUsd += costUsd;
     }
-    usage.events.unshift({
+    var ev = {
       ts: new Date().toISOString(),
       provider: provider,
       model: model,
@@ -655,9 +684,23 @@ function run(argv) {
       kind: isLocal ? "saved" : "spent",
       mode: mode,
       fellBack: Boolean(fellBack)
-    });
+    };
+    usage.events.unshift(ev);
     usage.events = pruneOldUsageEvents(usage.events);
     saveUsage();
+    appendMetricsJsonl({
+      ts: ev.ts,
+      type: "usage",
+      version: (typeof appVersionInfo !== "undefined" && appVersionInfo.version) ? appVersionInfo.version : "",
+      provider: ev.provider,
+      model: ev.model,
+      inputTokens: ev.inputTokens,
+      outputTokens: ev.outputTokens,
+      costUsd: ev.costUsd,
+      kind: ev.kind,
+      mode: ev.mode,
+      fellBack: ev.fellBack
+    });
   }
 
   function savePrefs() {
