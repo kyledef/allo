@@ -81,6 +81,65 @@ function run(argv) {
   var historyPath = dataDir + "/history.json";
   var customPhrasesPath = dataDir + "/custom_phrases.json";
   var favoritesPath = dataDir + "/favorites.json";
+  var usagePath = dataDir + "/usage.json";
+
+  var PRICING_TABLE = [
+    { key: "flash-lite", model: "gemini-flash-lite-latest", inPerM: 0.30, outPerM: 2.50, note: "Lowest cost · Local savings benchmark" },
+    { key: "flash", model: "gemini-flash-latest", inPerM: 0.75, outPerM: 3.75, note: "Intro rate through Dec 31, 2026 ($1.50/$7.50 std)" },
+    { key: "pro", model: "gemini-pro-latest", inPerM: 2.00, outPerM: 12.00, note: "Prompts ≤ 200K tokens" }
+  ];
+
+  function getModelRates(modelName) {
+    var m = String(modelName || "").toLowerCase();
+    if (m.indexOf("flash-lite") !== -1) return { inPerM: 0.30, outPerM: 2.50 };
+    if (m.indexOf("pro") !== -1) return { inPerM: 2.00, outPerM: 12.00 };
+    if (m.indexOf("flash") !== -1) return { inPerM: 0.75, outPerM: 3.75 };
+    return { inPerM: 0.30, outPerM: 2.50 };
+  }
+
+  function computeCostUsd(inputTokens, outputTokens, modelName) {
+    var rates = getModelRates(modelName);
+    return (Number(inputTokens || 0) * rates.inPerM + Number(outputTokens || 0) * rates.outPerM) / 1000000;
+  }
+
+  function emptyUsage() {
+    return {
+      totals: {
+        localRequests: 0,
+        localInputTokens: 0,
+        localOutputTokens: 0,
+        costSavedUsd: 0,
+        geminiRequests: 0,
+        geminiInputTokens: 0,
+        geminiOutputTokens: 0,
+        costSpentUsd: 0
+      },
+      events: []
+    };
+  }
+
+  function loadUsage() {
+    if (selfTest) return emptyUsage();
+    var raw = readTextFile(usagePath);
+    if (!raw) return emptyUsage();
+    try {
+      var u = JSON.parse(raw);
+      var base = emptyUsage();
+      if (u && u.totals) {
+        for (var k in base.totals) {
+          if (typeof u.totals[k] === "number" && isFinite(u.totals[k])) {
+            base.totals[k] = u.totals[k];
+          }
+        }
+      }
+      if (u && Array.isArray(u.events)) {
+        base.events = u.events.slice(0, 200);
+      }
+      return base;
+    } catch (e) {
+      return emptyUsage();
+    }
+  }
 
   function logEvent(level, event, details) {
     if (selfTest) return;
@@ -304,6 +363,48 @@ function run(argv) {
   var history = selfTest ? [] : readJsonArray(historyPath);
   var customPhrases = selfTest ? [] : readJsonArray(customPhrasesPath);
   var favorites = selfTest ? [] : readJsonArray(favoritesPath);
+  var usage = loadUsage();
+
+  function saveUsage() {
+    if (selfTest) return;
+    try {
+      writeTextFile(usagePath, JSON.stringify(usage, null, 2), false);
+    } catch (e) {}
+  }
+
+  function recordUsageEvent(provider, model, inputTokens, outputTokens, mode, fellBack) {
+    var inTok = Math.max(0, Math.round(Number(inputTokens || 0)));
+    var outTok = Math.max(0, Math.round(Number(outputTokens || 0)));
+    var isLocal = provider === "ollama";
+    // Local savings benchmarked conservatively against gemini-flash-lite-latest
+    var costUsd = computeCostUsd(inTok, outTok, isLocal ? "gemini-flash-lite-latest" : model);
+    if (isLocal) {
+      usage.totals.localRequests += 1;
+      usage.totals.localInputTokens += inTok;
+      usage.totals.localOutputTokens += outTok;
+      usage.totals.costSavedUsd += costUsd;
+    } else {
+      usage.totals.geminiRequests += 1;
+      usage.totals.geminiInputTokens += inTok;
+      usage.totals.geminiOutputTokens += outTok;
+      usage.totals.costSpentUsd += costUsd;
+    }
+    usage.events.unshift({
+      ts: new Date().toISOString(),
+      provider: provider,
+      model: model,
+      inputTokens: inTok,
+      outputTokens: outTok,
+      costUsd: costUsd,
+      kind: isLocal ? "saved" : "spent",
+      mode: mode,
+      fellBack: Boolean(fellBack)
+    });
+    if (usage.events.length > 200) {
+      usage.events = usage.events.slice(0, 200);
+    }
+    saveUsage();
+  }
 
   function savePrefs() {
     if (selfTest) return;
@@ -804,6 +905,8 @@ function run(argv) {
       },
       defaultGuidelines: DEFAULT_GUIDELINES,
       ollamaModels: ollamaModels,
+      usage: usage,
+      pricingTable: PRICING_TABLE,
       hasApiKey: Boolean(prefs.geminiApiKey && prefs.geminiApiKey.length > 0),
       activeTab: tabOverride || null,
       appVersion: appVersionInfo.version,
@@ -1347,6 +1450,13 @@ function run(argv) {
         ensureDir(dataDir);
         $.NSWorkspace.sharedWorkspace.openFile($(dataDir));
         break;
+
+      case "resetUsage":
+        usage = emptyUsage();
+        saveUsage();
+        pushStateToWebView();
+        sendEventToWebView({ type: "toast", message: "Usage stats reset" });
+        break;
     }
   }
 
@@ -1656,8 +1766,22 @@ function run(argv) {
                   json.candidates[0].content.parts[0].text;
               }
 
+              var modelName = provider === "ollama" ? prefs.ollamaModel : prefs.geminiModel;
+              var inTok = 0;
+              var outTok = 0;
+              if (provider === "ollama") {
+                inTok = Number(json.prompt_eval_count || 0);
+                outTok = Number(json.eval_count || 0);
+              } else {
+                var um = json.usageMetadata || {};
+                inTok = Number(um.promptTokenCount || 0);
+                outTok = Number(um.candidatesTokenCount || 0) + Number(um.thoughtsTokenCount || 0);
+              }
+              recordUsageEvent(provider, modelName, inTok, outTok, mode, Boolean(ctx && ctx.isFallbackAttempt));
+
               if (mode === "test") {
-                logEvent("INFO", "llm_test_ok", { provider: provider, model: provider === "ollama" ? prefs.ollamaModel : prefs.geminiModel });
+                logEvent("INFO", "llm_test_ok", { provider: provider, model: modelName });
+                pushStateToWebView();
                 sendEventToWebView({
                   type: "toast",
                   message: (provider === "ollama" ? "Ollama connected (" + prefs.ollamaModel + ")" : "Gemini connected (" + prefs.geminiModel + ")") + "!"
@@ -1671,8 +1795,8 @@ function run(argv) {
                 return;
               }
               var turnObj = JSON.parse(text);
-              var modelName = provider === "ollama" ? prefs.ollamaModel : prefs.geminiModel;
-              logEvent("INFO", "chat_turn_ok", { provider: provider, model: modelName, fellBack: Boolean(ctx && ctx.isFallbackAttempt), speaker: turnObj.speaker || "" });
+              logEvent("INFO", "chat_turn_ok", { provider: provider, model: modelName, inTok: inTok, outTok: outTok, fellBack: Boolean(ctx && ctx.isFallbackAttempt), speaker: turnObj.speaker || "" });
+              pushStateToWebView();
               sendEventToWebView({
                 type: "chatReply",
                 data: turnObj,

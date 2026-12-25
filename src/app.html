@@ -427,6 +427,74 @@
     z-index: 100;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Usage tab */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+  }
+  .kpi-label {
+    font-size: 11px;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+  }
+  .kpi-value {
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .kpi-value.saved { color: var(--success); }
+  .kpi-value.spent { color: var(--accent); }
+  .kpi-sub { font-size: 11.5px; color: var(--text-tertiary); margin-top: 3px; }
+  .share-bar {
+    height: 7px;
+    background: var(--accent-soft);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+  .share-fill { height: 100%; background: var(--success); border-radius: 999px; }
+  .pricing-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .pricing-table th, .pricing-table td {
+    text-align: left;
+    padding: 7px 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .pricing-table th {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+  }
+  .usage-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 14px;
+  }
+  .usage-left { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .usage-meta { font-size: 11.5px; color: var(--text-tertiary); }
+  .usage-right { text-align: right; white-space: nowrap; }
+  .usage-cost { font-weight: 650; font-size: 13px; }
+  .usage-cost.saved { color: var(--success); }
+  .usage-cost.spent { color: var(--accent); }
 </style>
 </head>
 <body>
@@ -441,6 +509,7 @@
       <button class="tab-btn active" data-tab="history">History</button>
       <button class="tab-btn" data-tab="phrases">All Phrases</button>
       <button class="tab-btn" data-tab="practice">Practice</button>
+      <button class="tab-btn" data-tab="usage">Usage</button>
       <button class="tab-btn" data-tab="settings">Settings</button>
     </nav>
   </header>
@@ -507,6 +576,58 @@
         <input type="text" id="chat-input" placeholder="Reply in French or English… (Enter to send)" />
         <button class="btn primary" id="btn-send-chat">Send</button>
       </div>
+    </section>
+
+    <!-- USAGE & COST TAB -->
+    <section id="tab-usage" class="panel">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Cost Saved (Local)</div>
+          <div class="kpi-value saved" id="kpi-saved">$0.0000</div>
+          <div class="kpi-sub" id="kpi-saved-sub">0 turns · 0 tokens</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Cost Spent (Gemini)</div>
+          <div class="kpi-value spent" id="kpi-spent">$0.0000</div>
+          <div class="kpi-sub" id="kpi-spent-sub">0 turns · 0 tokens</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Total Tokens</div>
+          <div class="kpi-value" id="kpi-tokens">0</div>
+          <div class="kpi-sub" id="kpi-tokens-sub">In 0 · Out 0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Local Share</div>
+          <div class="kpi-value" id="kpi-share">0%</div>
+          <div class="share-bar"><div class="share-fill" id="kpi-share-fill" style="width:0%;"></div></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom: 16px;">
+        <div class="card-header">
+          <span class="section-title" style="margin:0;">Public Gemini API Pricing (per 1M tokens)</span>
+        </div>
+        <table class="pricing-table">
+          <thead>
+            <tr>
+              <th>Model Alias</th>
+              <th>Input</th>
+              <th>Output</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody id="pricing-tbody"></tbody>
+        </table>
+        <div class="timestamp" style="margin-top:8px;">
+          Local Ollama savings are estimated conservatively using the <code>gemini-flash-lite-latest</code> rate.
+        </div>
+      </div>
+
+      <div class="section-head">
+        <span class="section-title">Recent Usage Activity</span>
+        <button class="btn ghost" id="btn-reset-usage">Reset Stats</button>
+      </div>
+      <div id="usage-events-list" class="phrase-list"></div>
     </section>
 
     <!-- SETTINGS TAB -->
@@ -668,6 +789,8 @@
     },
     defaultGuidelines: "",
     ollamaModels: [],
+    usage: { totals: { localRequests: 0, localInputTokens: 0, localOutputTokens: 0, costSavedUsd: 0, geminiRequests: 0, geminiInputTokens: 0, geminiOutputTokens: 0, costSpentUsd: 0 }, events: [] },
+    pricingTable: [],
     hasApiKey: false,
     activeTab: "history"
   };
@@ -1054,6 +1177,75 @@
     updateEngineBadge();
   }
 
+  function formatUsd(val) {
+    var n = Number(val || 0);
+    if (n === 0) return "$0.0000";
+    if (n < 0.01) return "$" + n.toFixed(4);
+    if (n < 1) return "$" + n.toFixed(3);
+    return "$" + n.toFixed(2);
+  }
+
+  function formatNum(n) {
+    return Number(n || 0).toLocaleString();
+  }
+
+  function renderUsage() {
+    var u = state.usage || { totals: {}, events: [] };
+    var t = u.totals || {};
+    var localTok = Number(t.localInputTokens || 0) + Number(t.localOutputTokens || 0);
+    var gemTok = Number(t.geminiInputTokens || 0) + Number(t.geminiOutputTokens || 0);
+    var totalIn = Number(t.localInputTokens || 0) + Number(t.geminiInputTokens || 0);
+    var totalOut = Number(t.localOutputTokens || 0) + Number(t.geminiOutputTokens || 0);
+    var totalReq = Number(t.localRequests || 0) + Number(t.geminiRequests || 0);
+    var localPct = totalReq > 0 ? Math.round((Number(t.localRequests || 0) / totalReq) * 100) : 0;
+
+    document.getElementById("kpi-saved").textContent = formatUsd(t.costSavedUsd);
+    document.getElementById("kpi-saved-sub").textContent = formatNum(t.localRequests) + " turns · " + formatNum(localTok) + " tokens";
+    document.getElementById("kpi-spent").textContent = formatUsd(t.costSpentUsd);
+    document.getElementById("kpi-spent-sub").textContent = formatNum(t.geminiRequests) + " turns · " + formatNum(gemTok) + " tokens";
+    document.getElementById("kpi-tokens").textContent = formatNum(localTok + gemTok);
+    document.getElementById("kpi-tokens-sub").textContent = "In " + formatNum(totalIn) + " · Out " + formatNum(totalOut);
+    document.getElementById("kpi-share").textContent = localPct + "%";
+    document.getElementById("kpi-share-fill").style.width = localPct + "%";
+
+    var tbody = document.getElementById("pricing-tbody");
+    tbody.innerHTML = "";
+    (state.pricingTable || []).forEach(function(row) {
+      var tr = document.createElement("tr");
+      tr.innerHTML =
+        "<td><code>" + esc(row.model) + "</code></td>" +
+        "<td>$" + Number(row.inPerM).toFixed(2) + "</td>" +
+        "<td>$" + Number(row.outPerM).toFixed(2) + "</td>" +
+        "<td class=\"timestamp\" style=\"white-space:normal;\">" + esc(row.note) + "</td>";
+      tbody.appendChild(tr);
+    });
+
+    var list = document.getElementById("usage-events-list");
+    list.innerHTML = "";
+    var events = u.events || [];
+    if (events.length === 0) {
+      list.innerHTML = '<div class="empty">No LLM turns recorded yet. Run a scene in <strong>Practice</strong> to start tracking tokens &amp; cost.</div>';
+      return;
+    }
+    events.forEach(function(ev) {
+      var div = document.createElement("div");
+      div.className = "usage-row";
+      var isSaved = ev.kind === "saved";
+      var badgeText = isSaved
+        ? "🖥️ Local · " + (ev.model || "ollama")
+        : "☁️ Gemini · " + (ev.model || "gemini") + (ev.fellBack ? " · fallback" : "");
+      div.innerHTML =
+        '<div class="usage-left">' +
+          '<div style="font-weight:600;font-size:13px;">' + esc(badgeText) + '</div>' +
+          '<div class="usage-meta">' + esc(formatRelativeTime(ev.ts)) + ' · ' + esc(ev.mode || "chat") + ' · ' + formatNum(ev.inputTokens) + ' in / ' + formatNum(ev.outputTokens) + ' out</div>' +
+        '</div>' +
+        '<div class="usage-right">' +
+          '<div class="usage-cost ' + (isSaved ? "saved" : "spent") + '">' + (isSaved ? "Saved " : "Spent ") + formatUsd(ev.costUsd) + '</div>' +
+        '</div>';
+      list.appendChild(div);
+    });
+  }
+
   window.__onAppEvent = function(event) {
     if (!event || !event.type) return;
     if (event.type === "state") {
@@ -1062,6 +1254,7 @@
       renderHistory();
       renderCategoryChips();
       renderAllPhrases();
+      renderUsage();
       syncSettingsUI();
     } else if (event.type === "chatLoading") {
       var btn = document.getElementById("btn-send-chat");
@@ -1198,6 +1391,11 @@
   };
   document.getElementById("btn-open-sync").onclick = function() { sendToApp("openSyncFolder"); };
   document.getElementById("btn-open-logs").onclick = function() { sendToApp("openLogsFolder"); };
+  document.getElementById("btn-reset-usage").onclick = function() {
+    if (confirm("Reset all tracked token usage and cost statistics?")) {
+      sendToApp("resetUsage");
+    }
+  };
 
   window.onerror = function(message, source, line, col, err) {
     sendToApp("clientError", {
