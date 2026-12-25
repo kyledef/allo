@@ -516,8 +516,9 @@
         <div class="form-row">
           <label for="setting-provider">Preferred Engine</label>
           <select id="setting-provider">
-            <option value="ollama">Local Ollama (Default — Private &amp; Free)</option>
-            <option value="gemini">Gemini Cloud API</option>
+            <option value="auto">Auto: Local Ollama → Gemini Backup (Recommended)</option>
+            <option value="ollama">Local Ollama Only</option>
+            <option value="gemini">Gemini Cloud Only</option>
           </select>
         </div>
 
@@ -659,7 +660,7 @@
       floating: false,
       intervalMinutes: 30,
       voice: "Amélie",
-      llmProvider: "ollama",
+      llmProvider: "auto",
       ollamaUrl: "http://127.0.0.1:11434",
       ollamaModel: "gemma4:26b-nvfp4",
       geminiModel: "gemini-flash-lite-latest",
@@ -734,6 +735,8 @@
     });
   }
 
+  var lastTurnRequest = null;
+
   function startScenario(scenario, starterPhrase) {
     activeScenario = scenario;
     activeStarterPhrase = starterPhrase || null;
@@ -743,12 +746,13 @@
     document.getElementById("chat-error").style.display = "none";
     document.getElementById("scenario-picker").style.display = "none";
     switchTab("practice");
-    sendToApp("sendConversationTurn", {
+    lastTurnRequest = {
       scenario: activeScenario,
       starterPhrase: activeStarterPhrase,
       messages: [],
       userMessage: ""
-    });
+    };
+    sendToApp("sendConversationTurn", lastTurnRequest);
   }
 
   function sendUserChatTurn(text) {
@@ -766,18 +770,19 @@
     chatMessages.push({ role: "user", content: text });
     renderChatThread();
 
-    sendToApp("sendConversationTurn", {
+    lastTurnRequest = {
       scenario: activeScenario,
       starterPhrase: activeStarterPhrase,
       messages: historyCopy,
       userMessage: text
-    });
+    };
+    sendToApp("sendConversationTurn", lastTurnRequest);
   }
 
   function renderChatThread() {
     var thread = document.getElementById("chat-thread");
     thread.innerHTML = "";
-    chatMessages.forEach(function(m) {
+    chatMessages.forEach(function(m, idx) {
       if (m.role === "user") {
         var u = document.createElement("div");
         u.className = "bubble-user";
@@ -787,9 +792,13 @@
         var d = m.data;
         var b = document.createElement("div");
         b.className = "bubble-ai";
+        var srcLabel = m.provider === "gemini"
+          ? "☁️ Gemini · " + (m.modelName || "gemini-flash-lite-latest") + (m.fellBack ? " · fallback" : "")
+          : "🖥️ Local · " + (m.modelName || "ollama");
         var html =
           '<div class="card-header" style="margin-bottom:4px;">' +
             '<span class="badge">' + esc(d.speaker || "Coach") + '</span>' +
+            '<span class="timestamp">' + esc(srcLabel) + '</span>' +
           '</div>' +
           '<div class="french" style="font-size:17.5px;">' + esc(d.french || "") + '</div>' +
           '<div class="phonetic">' + esc(d.phonetic || "") + '</div>' +
@@ -802,6 +811,9 @@
             '<button class="btn" data-act="listen">🔊 Listen</button>' +
             '<button class="btn" data-act="slow">🐢 Slow</button>' +
             '<button class="btn" data-act="save">+ Save to Widget</button>' +
+            (m.provider === "ollama" && m.turnRequest
+              ? '<button class="btn ghost" data-act="retry-gemini">✨ Try with Gemini</button>'
+              : '') +
           '</div>';
         b.innerHTML = html;
         b.querySelector('[data-act="listen"]').onclick = function() {
@@ -822,6 +834,16 @@
             showNow: false
           });
         };
+        var retryBtn = b.querySelector('[data-act="retry-gemini"]');
+        if (retryBtn) {
+          retryBtn.onclick = function() {
+            var req = Object.assign({}, m.turnRequest, {
+              forceProvider: "gemini",
+              replaceIndex: idx
+            });
+            sendToApp("sendConversationTurn", req);
+          };
+        }
         thread.appendChild(b);
       }
     });
@@ -979,8 +1001,10 @@
     var badge = document.getElementById("engine-badge");
     if (state.prefs.llmProvider === "gemini") {
       badge.textContent = "☁️ Gemini · " + (state.prefs.geminiModel || "gemini-flash-lite-latest");
+    } else if (state.prefs.llmProvider === "ollama") {
+      badge.textContent = "🖥️ Local · " + (state.prefs.ollamaModel || "gemma4:26b-nvfp4");
     } else {
-      badge.textContent = "🖥️ Local Ollama · " + (state.prefs.ollamaModel || "gemma4:26b-nvfp4");
+      badge.textContent = "⚡ Auto · " + (state.prefs.ollamaModel || "gemma4:26b-nvfp4") + " → Gemini";
     }
   }
 
@@ -1049,13 +1073,25 @@
       btn2.disabled = false;
       btn2.textContent = "Send";
       var d = event.data || {};
-      chatMessages.push({
+      var replaceIdx = (typeof event.replaceIndex === "number") ? event.replaceIndex : -1;
+      var entry = {
         role: "assistant",
         content: (d.french || "") + " — " + (d.english || ""),
-        data: d
-      });
+        data: d,
+        provider: event.provider || "ollama",
+        modelName: event.modelName || "",
+        fellBack: Boolean(event.fellBack),
+        turnRequest: (replaceIdx >= 0 && chatMessages[replaceIdx]) ? chatMessages[replaceIdx].turnRequest : lastTurnRequest
+      };
+      if (replaceIdx >= 0 && replaceIdx < chatMessages.length) {
+        chatMessages[replaceIdx] = entry;
+      } else {
+        chatMessages.push(entry);
+      }
       renderChatThread();
-      renderSuggestions(d.suggestions || []);
+      if (replaceIdx < 0 || replaceIdx === chatMessages.length - 1) {
+        renderSuggestions(d.suggestions || []);
+      }
     } else if (event.type === "chatError") {
       var btn3 = document.getElementById("btn-send-chat");
       btn3.disabled = false;

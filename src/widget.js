@@ -211,7 +211,8 @@ function run(argv) {
       floating: false,
       intervalMinutes: 30,
       voice: "Amélie",
-      llmProvider: "ollama",
+      llmProvider: "auto",
+      autoFallbackMigrated: true,
       ollamaUrl: "http://127.0.0.1:11434",
       ollamaModel: "gemma4:26b-nvfp4",
       geminiApiKey: "",
@@ -233,6 +234,14 @@ function run(argv) {
       if (gm === "gemini-2.5-flash" || gm === "gemini-2.5-flash-lite" || gm === "gemini-3.5-flash-lite") {
         gm = "gemini-flash-lite-latest";
       }
+      var providerVal = (p.llmProvider === "auto" || p.llmProvider === "gemini" || p.llmProvider === "ollama")
+        ? p.llmProvider
+        : defaults.llmProvider;
+      var migrated = Boolean(p.autoFallbackMigrated);
+      if (providerVal === "ollama" && !migrated) {
+        providerVal = "auto";
+        migrated = true;
+      }
       return {
         x: typeof p.x === "number" && isFinite(p.x) ? p.x : defaults.x,
         topY: typeof p.topY === "number" && isFinite(p.topY) ? p.topY : defaults.topY,
@@ -242,7 +251,8 @@ function run(argv) {
             ? p.intervalMinutes
             : defaults.intervalMinutes,
         voice: typeof p.voice === "string" && p.voice.trim() ? p.voice.trim() : defaults.voice,
-        llmProvider: (p.llmProvider === "gemini" || p.llmProvider === "ollama") ? p.llmProvider : defaults.llmProvider,
+        llmProvider: providerVal,
+        autoFallbackMigrated: migrated,
         ollamaUrl: typeof p.ollamaUrl === "string" && p.ollamaUrl.trim() ? p.ollamaUrl.trim().replace(/\/+$/, "") : defaults.ollamaUrl,
         ollamaModel: typeof p.ollamaModel === "string" && p.ollamaModel.trim() ? p.ollamaModel.trim() : defaults.ollamaModel,
         geminiApiKey: typeof p.geminiApiKey === "string" ? p.geminiApiKey.trim() : "",
@@ -697,6 +707,7 @@ function run(argv) {
   var activeGeminiTempBody = null;
   var activeGeminiMode = "chat"; // "chat" | "test" | "ollama_tags"
   var activeLLMProvider = "ollama";
+  var activeTurnContext = null;
   var ollamaModels = [];
 
   function syncMenuStates() {
@@ -1005,7 +1016,20 @@ function run(argv) {
       userText = "Start the conversation naturally with one short opening line.";
     }
 
-    var provider = prefs.llmProvider || "ollama";
+    var explicitForce = (payload.forceProvider === "gemini" || payload.forceProvider === "ollama")
+      ? payload.forceProvider
+      : null;
+    var isFallbackAttempt = Boolean(payload.isFallbackAttempt);
+    var replaceIndex = (typeof payload.replaceIndex === "number") ? payload.replaceIndex : -1;
+
+    activeTurnContext = {
+      payload: payload,
+      forceProvider: explicitForce,
+      replaceIndex: replaceIndex,
+      isFallbackAttempt: isFallbackAttempt
+    };
+
+    var provider = explicitForce || (prefs.llmProvider === "gemini" ? "gemini" : "ollama");
     sendEventToWebView({ type: "chatLoading", provider: provider });
 
     if (provider === "ollama") {
@@ -1074,12 +1098,38 @@ function run(argv) {
     );
   }
 
+  function tryAutoFallback(reason) {
+    if (!activeTurnContext) return false;
+    if (prefs.llmProvider !== "auto") return false;
+    if (activeLLMProvider !== "ollama") return false;
+    if (activeTurnContext.forceProvider && !activeTurnContext.isFallbackAttempt) return false;
+    if (activeTurnContext.isFallbackAttempt) return false;
+    if (!prefs.geminiApiKey) return false;
+
+    logEvent("INFO", "llm_auto_fallback", { reason: reason });
+    sendEventToWebView({ type: "toast", message: "Local Ollama unavailable — fell back to Gemini" });
+
+    var retryPayload = {};
+    for (var k in activeTurnContext.payload) {
+      if (Object.prototype.hasOwnProperty.call(activeTurnContext.payload, k)) {
+        retryPayload[k] = activeTurnContext.payload[k];
+      }
+    }
+    retryPayload.forceProvider = "gemini";
+    retryPayload.isFallbackAttempt = true;
+    runConversationTurn(retryPayload);
+    return true;
+  }
+
   function handleTestLLMConnection(payload) {
     var provider = (payload && payload.llmProvider) ? payload.llmProvider : prefs.llmProvider;
-    if (provider === "ollama") {
+    if (provider === "ollama" || provider === "auto") {
       var oUrl = ((payload && payload.ollamaUrl) || prefs.ollamaUrl || "http://127.0.0.1:11434").replace(/\/+$/, "") + "/api/chat";
       var oModel = (payload && payload.ollamaModel) || prefs.ollamaModel || "gemma4:26b-nvfp4";
-      sendEventToWebView({ type: "toast", message: "Testing local Ollama (" + oModel + ")…" });
+      var backupNote = (provider === "auto")
+        ? (prefs.geminiApiKey ? " + Gemini backup ready" : " (no Gemini backup key)")
+        : "";
+      sendEventToWebView({ type: "toast", message: "Testing local Ollama (" + oModel + ")" + backupNote + "…" });
       launchCurlPost(
         "test",
         "ollama",
@@ -1243,8 +1293,9 @@ function run(argv) {
       }
 
       case "updateSettings": {
-        if (payload.llmProvider === "ollama" || payload.llmProvider === "gemini") {
+        if (payload.llmProvider === "auto" || payload.llmProvider === "ollama" || payload.llmProvider === "gemini") {
           prefs.llmProvider = payload.llmProvider;
+          prefs.autoFallbackMigrated = true;
         }
         if (typeof payload.ollamaUrl === "string" && payload.ollamaUrl.trim()) {
           prefs.ollamaUrl = payload.ollamaUrl.trim().replace(/\/+$/, "");
@@ -1549,6 +1600,7 @@ function run(argv) {
 
             var mode = activeGeminiMode;
             var provider = activeLLMProvider;
+            var ctx = activeTurnContext;
             cleanupGeminiTask();
 
             if (mode === "ollama_tags") {
@@ -1568,6 +1620,7 @@ function run(argv) {
 
             if (!rawOut || !rawOut.trim()) {
               logEvent("WARN", "llm_empty_response", { mode: mode, provider: provider });
+              if (mode === "chat" && tryAutoFallback("empty_response")) return;
               if (mode === "test") {
                 sendEventToWebView({ type: "toast", message: "No response from " + provider });
               } else {
@@ -1581,6 +1634,7 @@ function run(argv) {
               if (json.error) {
                 var errMsg = (typeof json.error === "string" ? json.error : json.error.message) || (provider + " error");
                 logEvent("ERROR", "llm_api_error", { mode: mode, provider: provider, message: errMsg });
+                if (mode === "chat" && tryAutoFallback("api_error")) return;
                 if (mode === "test") {
                   sendEventToWebView({ type: "toast", message: "Error: " + errMsg });
                 } else {
@@ -1612,14 +1666,24 @@ function run(argv) {
               }
               if (!text) {
                 logEvent("WARN", "llm_no_text", { mode: mode, provider: provider });
+                if (mode === "chat" && tryAutoFallback("empty_text")) return;
                 sendEventToWebView({ type: "chatError", message: "Empty response from " + provider + "." });
                 return;
               }
               var turnObj = JSON.parse(text);
-              logEvent("INFO", "chat_turn_ok", { provider: provider, speaker: turnObj.speaker || "" });
-              sendEventToWebView({ type: "chatReply", data: turnObj, provider: provider });
+              var modelName = provider === "ollama" ? prefs.ollamaModel : prefs.geminiModel;
+              logEvent("INFO", "chat_turn_ok", { provider: provider, model: modelName, fellBack: Boolean(ctx && ctx.isFallbackAttempt), speaker: turnObj.speaker || "" });
+              sendEventToWebView({
+                type: "chatReply",
+                data: turnObj,
+                provider: provider,
+                modelName: modelName,
+                fellBack: Boolean(ctx && ctx.isFallbackAttempt),
+                replaceIndex: (ctx && typeof ctx.replaceIndex === "number") ? ctx.replaceIndex : -1
+              });
             } catch (e) {
               logEvent("ERROR", "llm_parse_error", { mode: mode, provider: provider, snippet: rawOut.slice(0, 180) });
+              if (mode === "chat" && tryAutoFallback("parse_error")) return;
               if (mode === "test") {
                 sendEventToWebView({ type: "toast", message: "Connection failed: " + rawOut.slice(0, 90) });
               } else {
