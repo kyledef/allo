@@ -37,7 +37,9 @@ function run(argv) {
   var GAP_PHONETIC_TO_DIVIDER = 12;
   var DIVIDER_HEIGHT = 1;
   var GAP_DIVIDER_TO_ENGLISH = 10;
-  var MIN_CARD_HEIGHT = 168;
+  var GAP_ENGLISH_TO_FOOTER = 10;
+  var FOOTER_HEIGHT = 24;
+  var MIN_CARD_HEIGHT = 198;
   var DEFAULT_INSET = 28;
   var MAX_HISTORY = 150;
   var INTERVAL_OPTIONS = [
@@ -82,6 +84,55 @@ function run(argv) {
   var customPhrasesPath = dataDir + "/custom_phrases.json";
   var favoritesPath = dataDir + "/favorites.json";
   var usagePath = dataDir + "/usage.json";
+  var trackerPath = dataDir + "/tracker.json";
+  var feedbackPath = dataDir + "/feedback.json";
+
+  function localDateKey(d) {
+    var dt = d || new Date();
+    var y = dt.getFullYear();
+    var m = String(dt.getMonth() + 1).padStart(2, "0");
+    var day = String(dt.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + day;
+  }
+
+  function localTimeHHMM(d) {
+    var dt = d || new Date();
+    var hh = String(dt.getHours()).padStart(2, "0");
+    var mm = String(dt.getMinutes()).padStart(2, "0");
+    return hh + ":" + mm;
+  }
+
+  function emptyTracker() {
+    return { readDates: [], readTodayIds: {}, bestStreak: 0 };
+  }
+
+  function loadTracker() {
+    if (selfTest) return emptyTracker();
+    var raw = readTextFile(trackerPath);
+    if (!raw) return emptyTracker();
+    try {
+      var t = JSON.parse(raw);
+      return {
+        readDates: Array.isArray(t.readDates) ? t.readDates : [],
+        readTodayIds: (t.readTodayIds && typeof t.readTodayIds === "object") ? t.readTodayIds : {},
+        bestStreak: typeof t.bestStreak === "number" ? t.bestStreak : 0
+      };
+    } catch (e) {
+      return emptyTracker();
+    }
+  }
+
+  function loadFeedback() {
+    if (selfTest) return {};
+    var raw = readTextFile(feedbackPath);
+    if (!raw) return {};
+    try {
+      var f = JSON.parse(raw);
+      return (f && typeof f === "object" && !Array.isArray(f)) ? f : {};
+    } catch (e) {
+      return {};
+    }
+  }
 
   var PRICING_TABLE = [
     { key: "flash-lite", model: "gemini-flash-lite-latest", inPerM: 0.30, outPerM: 2.50, note: "Lowest cost · Local savings benchmark" },
@@ -286,7 +337,12 @@ function run(argv) {
       x: Math.round(vf.origin.x + vf.size.width - CARD_WIDTH - DEFAULT_INSET),
       topY: Math.round(vf.origin.y + vf.size.height - DEFAULT_INSET),
       floating: false,
+      refreshMode: "interval",
       intervalMinutes: 30,
+      refreshTimes: ["08:00", "12:30", "17:30"],
+      activeHoursEnabled: false,
+      activeStart: "07:00",
+      activeEnd: "21:00",
       voice: "Amélie",
       llmProvider: "auto",
       autoFallbackMigrated: true,
@@ -323,10 +379,19 @@ function run(argv) {
         x: typeof p.x === "number" && isFinite(p.x) ? p.x : defaults.x,
         topY: typeof p.topY === "number" && isFinite(p.topY) ? p.topY : defaults.topY,
         floating: typeof p.floating === "boolean" ? p.floating : defaults.floating,
+        refreshMode: (p.refreshMode === "interval" || p.refreshMode === "daily" || p.refreshMode === "times" || p.refreshMode === "manual")
+          ? p.refreshMode
+          : (p.intervalMinutes === 0 ? "manual" : defaults.refreshMode),
         intervalMinutes:
           typeof p.intervalMinutes === "number" && p.intervalMinutes >= 0 && isFinite(p.intervalMinutes)
             ? p.intervalMinutes
             : defaults.intervalMinutes,
+        refreshTimes: Array.isArray(p.refreshTimes) && p.refreshTimes.length > 0
+          ? p.refreshTimes.filter(function (t) { return typeof t === "string" && /^\d{2}:\d{2}$/.test(t.trim()); })
+          : defaults.refreshTimes,
+        activeHoursEnabled: typeof p.activeHoursEnabled === "boolean" ? p.activeHoursEnabled : defaults.activeHoursEnabled,
+        activeStart: (typeof p.activeStart === "string" && /^\d{2}:\d{2}$/.test(p.activeStart)) ? p.activeStart : defaults.activeStart,
+        activeEnd: (typeof p.activeEnd === "string" && /^\d{2}:\d{2}$/.test(p.activeEnd)) ? p.activeEnd : defaults.activeEnd,
         voice: typeof p.voice === "string" && p.voice.trim() ? p.voice.trim() : defaults.voice,
         llmProvider: providerVal,
         autoFallbackMigrated: migrated,
@@ -382,6 +447,98 @@ function run(argv) {
   var customPhrases = selfTest ? [] : readJsonArray(customPhrasesPath);
   var favorites = selfTest ? [] : readJsonArray(favoritesPath);
   var usage = loadUsage();
+  var tracker = loadTracker();
+  var feedback = loadFeedback();
+
+  function saveTracker() {
+    if (selfTest) return;
+    try { writeTextFile(trackerPath, JSON.stringify(tracker, null, 2), false); } catch (e) {}
+  }
+
+  function saveFeedback() {
+    if (selfTest) return;
+    try { writeTextFile(feedbackPath, JSON.stringify(feedback, null, 2), false); } catch (e) {}
+  }
+
+  function computeStreakStats() {
+    var set = {};
+    for (var i = 0; i < tracker.readDates.length; i++) {
+      set[tracker.readDates[i]] = true;
+    }
+    var today = localDateKey(new Date());
+    var readToday = Boolean(set[today]);
+    var currentStreak = 0;
+    var cursor = new Date();
+    if (!readToday) {
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    while (set[localDateKey(cursor)]) {
+      currentStreak += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    if (currentStreak > (tracker.bestStreak || 0)) {
+      tracker.bestStreak = currentStreak;
+    }
+    var last14 = [];
+    for (var d = 13; d >= 0; d--) {
+      var dt = new Date();
+      dt.setDate(dt.getDate() - d);
+      var k = localDateKey(dt);
+      last14.push({ date: k, read: Boolean(set[k]) });
+    }
+    return {
+      readToday: readToday,
+      currentStreak: currentStreak,
+      bestStreak: tracker.bestStreak || currentStreak,
+      totalDays: Object.keys(set).length,
+      todayKey: today,
+      readIdsToday: tracker.readTodayIds[today] || [],
+      last14Days: last14
+    };
+  }
+
+  function markPhraseRead(phrase) {
+    var p = phrase || currentPhrase;
+    if (!p) return;
+    var today = localDateKey(new Date());
+    if (tracker.readDates.indexOf(today) === -1) {
+      tracker.readDates.push(today);
+      tracker.readDates.sort();
+    }
+    if (!Array.isArray(tracker.readTodayIds[today])) {
+      tracker.readTodayIds[today] = [];
+    }
+    if (tracker.readTodayIds[today].indexOf(p.id) === -1) {
+      tracker.readTodayIds[today].push(p.id);
+    }
+    computeStreakStats(); // updates bestStreak
+    saveTracker();
+    syncFooterButtons();
+    pushStateToWebView();
+    logEvent("INFO", "phrase_read", { id: p.id, date: today, streak: computeStreakStats().currentStreak });
+  }
+
+  function setFeedbackVote(entry) {
+    if (!entry || !entry.id) return;
+    var id = String(entry.id);
+    var vote = entry.vote === "down" ? "down" : "up";
+    if (feedback[id] && feedback[id].vote === vote) {
+      delete feedback[id];
+    } else {
+      feedback[id] = {
+        id: id,
+        vote: vote,
+        source: String(entry.source || "curated"),
+        model: String(entry.model || ""),
+        category: String(entry.category || "General"),
+        french: String(entry.french || ""),
+        ts: new Date().toISOString()
+      };
+    }
+    saveFeedback();
+    syncFooterButtons();
+    pushStateToWebView();
+  }
 
   function saveUsage() {
     if (selfTest) return;
@@ -521,9 +678,14 @@ function run(argv) {
 
   function refillShuffleQueue() {
     var deck = allPhrases();
+    var filtered = deck.filter(function (p) {
+      var fb = feedback[p.id];
+      return !(fb && fb.vote === "down");
+    });
+    if (filtered.length === 0) filtered = deck;
     var ids = [];
-    for (var i = 0; i < deck.length; i++) {
-      ids.push(deck[i].id);
+    for (var i = 0; i < filtered.length; i++) {
+      ids.push(filtered[i].id);
     }
     for (var k = ids.length - 1; k > 0; k--) {
       var r = Math.floor(Math.random() * (k + 1));
@@ -686,6 +848,41 @@ function run(argv) {
   englishLabel.preferredMaxLayoutWidth = CONTENT_WIDTH;
   effectView.addSubview(englishLabel);
 
+  // Footer row: Mark Read / Streak + Thumbs Up / Down
+  var readBtn = $.NSButton.alloc.initWithFrame($.NSMakeRect(PAD_X, 12, 160, FOOTER_HEIGHT));
+  readBtn.bordered = false;
+  readBtn.bezelStyle = $.NSBezelStyleRegularSquare;
+  readBtn.alignment = $.NSTextAlignmentLeft;
+  readBtn.imagePosition = $.NSImageLeft;
+  readBtn.font = $.NSFont.systemFontOfSizeWeight(11.5, $.NSFontWeightMedium);
+  readBtn.title = $("Mark Read");
+  readBtn.toolTip = $("Mark today's phrase as read to keep your streak");
+  effectView.addSubview(readBtn);
+
+  var thumbUpBtn = makeIconButton("hand.thumbsup", "Helpful phrase");
+  var thumbDownBtn = makeIconButton("hand.thumbsdown", "Less helpful phrase");
+
+  function syncFooterButtons() {
+    var stats = computeStreakStats();
+    var readSym = stats.readToday ? "checkmark.circle.fill" : "checkmark.circle";
+    var rImg = $.NSImage.imageWithSystemSymbolNameAccessibilityDescription($(readSym), $("Read"));
+    if (rImg && !rImg.isNil()) {
+      readBtn.image = rImg.imageWithSymbolConfiguration(symbolConfig);
+    }
+    readBtn.title = $(stats.readToday ? (" Read · 🔥 " + stats.currentStreak + "d") : " Mark Read");
+    readBtn.contentTintColor = stats.readToday ? $.NSColor.systemGreenColor : $.NSColor.secondaryLabelColor;
+
+    var fb = currentPhrase ? feedback[currentPhrase.id] : null;
+    var upSym = (fb && fb.vote === "up") ? "hand.thumbsup.fill" : "hand.thumbsup";
+    var dnSym = (fb && fb.vote === "down") ? "hand.thumbsdown.fill" : "hand.thumbsdown";
+    var uImg = $.NSImage.imageWithSystemSymbolNameAccessibilityDescription($(upSym), $("Helpful"));
+    var dImg = $.NSImage.imageWithSystemSymbolNameAccessibilityDescription($(dnSym), $("Not helpful"));
+    if (uImg && !uImg.isNil()) thumbUpBtn.image = uImg.imageWithSymbolConfiguration(symbolConfig);
+    if (dImg && !dImg.isNil()) thumbDownBtn.image = dImg.imageWithSymbolConfiguration(symbolConfig);
+    thumbUpBtn.contentTintColor = (fb && fb.vote === "up") ? $.NSColor.systemBlueColor : $.NSColor.secondaryLabelColor;
+    thumbDownBtn.contentTintColor = (fb && fb.vote === "down") ? $.NSColor.systemRedColor : $.NSColor.secondaryLabelColor;
+  }
+
   // ---- Layout & measurement ----
   var isProgrammaticMove = false;
 
@@ -741,6 +938,8 @@ function run(argv) {
       DIVIDER_HEIGHT +
       GAP_DIVIDER_TO_ENGLISH +
       englishH +
+      GAP_ENGLISH_TO_FOOTER +
+      FOOTER_HEIGHT +
       PAD_BOTTOM;
 
     var cardH = Math.max(MIN_CARD_HEIGHT, contentHeight);
@@ -779,6 +978,14 @@ function run(argv) {
     // English translation
     var englishBottom = cursorTop - englishH;
     englishLabel.frame = $.NSMakeRect(PAD_X, englishBottom, CONTENT_WIDTH, englishH);
+    cursorTop = englishBottom - GAP_ENGLISH_TO_FOOTER;
+
+    // Footer row (Mark Read + Thumbs Up/Down)
+    var footerBottom = cursorTop - FOOTER_HEIGHT;
+    readBtn.frame = $.NSMakeRect(PAD_X - 2, footerBottom, 165, FOOTER_HEIGHT);
+    thumbDownBtn.frame = $.NSMakeRect(rightEdge - btnSize, footerBottom, btnSize, FOOTER_HEIGHT);
+    thumbUpBtn.frame = $.NSMakeRect(rightEdge - btnSize * 2 - btnGap, footerBottom, btnSize, FOOTER_HEIGHT);
+    syncFooterButtons();
 
     // Keep top-left anchor fixed while resizing height
     var currentFrame = panel.frame;
@@ -911,7 +1118,12 @@ function run(argv) {
       favorites: favorites,
       prefs: {
         floating: prefs.floating,
+        refreshMode: prefs.refreshMode,
         intervalMinutes: prefs.intervalMinutes,
+        refreshTimes: prefs.refreshTimes,
+        activeHoursEnabled: prefs.activeHoursEnabled,
+        activeStart: prefs.activeStart,
+        activeEnd: prefs.activeEnd,
         voice: prefs.voice,
         llmProvider: prefs.llmProvider,
         ollamaUrl: prefs.ollamaUrl,
@@ -923,6 +1135,8 @@ function run(argv) {
       ollamaModels: ollamaModels,
       usage: usage,
       pricingTable: PRICING_TABLE,
+      tracker: computeStreakStats(),
+      feedback: feedback,
       hasApiKey: Boolean(prefs.geminiApiKey && prefs.geminiApiKey.length > 0),
       activeTab: tabOverride || null,
       appVersion: appVersionInfo.version,
@@ -1438,10 +1652,30 @@ function run(argv) {
           prefs.floating = payload.floating;
           applyWindowLevel();
         }
+        if (payload.refreshMode === "interval" || payload.refreshMode === "daily" || payload.refreshMode === "times" || payload.refreshMode === "manual") {
+          prefs.refreshMode = payload.refreshMode;
+        }
         if (typeof payload.intervalMinutes === "number" && payload.intervalMinutes >= 0) {
           prefs.intervalMinutes = payload.intervalMinutes;
-          scheduleTimer();
+          if (payload.intervalMinutes === 0 && !payload.refreshMode) {
+            prefs.refreshMode = "manual";
+          }
         }
+        if (Array.isArray(payload.refreshTimes)) {
+          prefs.refreshTimes = payload.refreshTimes
+            .map(function (t) { return String(t || "").trim(); })
+            .filter(function (t) { return /^\d{2}:\d{2}$/.test(t); });
+        }
+        if (typeof payload.activeHoursEnabled === "boolean") {
+          prefs.activeHoursEnabled = payload.activeHoursEnabled;
+        }
+        if (typeof payload.activeStart === "string" && /^\d{2}:\d{2}$/.test(payload.activeStart)) {
+          prefs.activeStart = payload.activeStart;
+        }
+        if (typeof payload.activeEnd === "string" && /^\d{2}:\d{2}$/.test(payload.activeEnd)) {
+          prefs.activeEnd = payload.activeEnd;
+        }
+        scheduleTimer();
         syncMenuStates();
         savePrefs();
         pushStateToWebView();
@@ -1472,6 +1706,17 @@ function run(argv) {
         saveUsage();
         pushStateToWebView();
         sendEventToWebView({ type: "toast", message: "Usage stats reset" });
+        break;
+
+      case "markRead": {
+        var rPhrase = payload.id ? (findPhraseById(payload.id) || currentPhrase) : currentPhrase;
+        markPhraseRead(rPhrase);
+        sendEventToWebView({ type: "toast", message: "Marked read · 🔥 " + computeStreakStats().currentStreak + "d streak!" });
+        break;
+      }
+
+      case "voteFeedback":
+        setFeedbackVote(payload);
         break;
     }
   }
@@ -1528,7 +1773,7 @@ function run(argv) {
         implementation: function (recognizer) {
           safeCall("onCardClick", function () {
             var loc = recognizer.locationInView(effectView);
-            var btns = [openAppBtn, speakBtn, nextBtn];
+            var btns = [openAppBtn, speakBtn, nextBtn, readBtn, thumbUpBtn, thumbDownBtn];
             for (var i = 0; i < btns.length; i++) {
               var bf = btns[i].frame;
               if (
@@ -1645,11 +1890,51 @@ function run(argv) {
           });
         }
       },
+      "markRead:": {
+        types: ["void", ["id"]],
+        implementation: function () {
+          safeCall("markRead", function () {
+            markPhraseRead(currentPhrase);
+          });
+        }
+      },
+      "voteUp:": {
+        types: ["void", ["id"]],
+        implementation: function () {
+          safeCall("voteUp", function () {
+            if (!currentPhrase) return;
+            var isCustomP = customPhrases.some(function (c) { return c.id === currentPhrase.id; });
+            setFeedbackVote({
+              id: currentPhrase.id,
+              vote: "up",
+              source: isCustomP ? (currentPhrase.source || "gemini") : "curated",
+              category: currentPhrase.category,
+              french: currentPhrase.french
+            });
+          });
+        }
+      },
+      "voteDown:": {
+        types: ["void", ["id"]],
+        implementation: function () {
+          safeCall("voteDown", function () {
+            if (!currentPhrase) return;
+            var isCustomP = customPhrases.some(function (c) { return c.id === currentPhrase.id; });
+            setFeedbackVote({
+              id: currentPhrase.id,
+              vote: "down",
+              source: isCustomP ? (currentPhrase.source || "gemini") : "curated",
+              category: currentPhrase.category,
+              french: currentPhrase.french
+            });
+          });
+        }
+      },
       "onTimer:": {
         types: ["void", ["id"]],
         implementation: function () {
           safeCall("onTimer", function () {
-            renderPhrase(pickNextPhrase(), true, true);
+            checkRefreshSchedule();
           });
         }
       },
@@ -1845,6 +2130,12 @@ function run(argv) {
   speakBtn.action = "speakPhrase:";
   nextBtn.target = controller;
   nextBtn.action = "nextPhrase:";
+  readBtn.target = controller;
+  readBtn.action = "markRead:";
+  thumbUpBtn.target = controller;
+  thumbUpBtn.action = "voteUp:";
+  thumbDownBtn.target = controller;
+  thumbDownBtn.action = "voteDown:";
 
   // Clean click anywhere on the frosted card opens the companion app (drag still works!)
   var clickGesture = $.NSClickGestureRecognizer.alloc.initWithTargetAction(
@@ -1853,14 +2144,54 @@ function run(argv) {
   );
   effectView.addGestureRecognizer(clickGesture);
 
+  var lastRefreshMs = Date.now();
+  var firedSlotsToday = { date: localDateKey(new Date()), slots: [] };
+
+  function checkRefreshSchedule() {
+    var mode = prefs.refreshMode || "interval";
+    if (mode === "manual") return;
+
+    var now = new Date();
+    var hhmm = localTimeHHMM(now);
+    var today = localDateKey(now);
+
+    if (mode === "interval") {
+      if (prefs.activeHoursEnabled) {
+        if (hhmm < prefs.activeStart || hhmm > prefs.activeEnd) {
+          return;
+        }
+      }
+      var mins = Math.max(1, Number(prefs.intervalMinutes || 30));
+      if (Date.now() - lastRefreshMs >= mins * 60 * 1000) {
+        lastRefreshMs = Date.now();
+        renderPhrase(pickNextPhrase(), true, true);
+      }
+      return;
+    }
+
+    // "daily" or "times"
+    if (firedSlotsToday.date !== today) {
+      firedSlotsToday = { date: today, slots: [] };
+    }
+    var slots = mode === "daily"
+      ? (prefs.refreshTimes && prefs.refreshTimes.length ? [prefs.refreshTimes[0]] : ["08:00"])
+      : (prefs.refreshTimes || []);
+
+    if (slots.indexOf(hhmm) !== -1 && firedSlotsToday.slots.indexOf(hhmm) === -1) {
+      firedSlotsToday.slots.push(hhmm);
+      lastRefreshMs = Date.now();
+      renderPhrase(pickNextPhrase(), true, true);
+    }
+  }
+
   function scheduleTimer() {
     if (rotationTimer && !rotationTimer.isNil()) {
       rotationTimer.invalidate;
       rotationTimer = null;
     }
-    if (prefs.intervalMinutes > 0 && !selfTest) {
+    if (!selfTest) {
       rotationTimer = $.NSTimer.scheduledTimerWithTimeIntervalTargetSelectorUserInfoRepeats(
-        prefs.intervalMinutes * 60,
+        30,
         controller,
         "onTimer:",
         $(),

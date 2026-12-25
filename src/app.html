@@ -495,6 +495,18 @@
   .usage-cost { font-weight: 650; font-size: 13px; }
   .usage-cost.saved { color: var(--success); }
   .usage-cost.spent { color: var(--accent); }
+  .streak-dots { display: flex; gap: 5px; margin-top: 8px; flex-wrap: wrap; }
+  .streak-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+  }
+  .streak-dot.on { background: var(--success); border-color: var(--success); }
+  .btn.vote-up.active { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+  .btn.vote-down.active { color: var(--danger); border-color: var(--danger); background: rgba(198,40,40,0.1); }
+  .btn.read-done { color: var(--success); border-color: var(--success); background: rgba(27,127,70,0.12); }
 </style>
 </head>
 <body>
@@ -509,7 +521,7 @@
       <button class="tab-btn active" data-tab="history">History</button>
       <button class="tab-btn" data-tab="phrases">All Phrases</button>
       <button class="tab-btn" data-tab="practice">Practice</button>
-      <button class="tab-btn" data-tab="usage">Usage</button>
+      <button class="tab-btn" data-tab="usage">Stats</button>
       <button class="tab-btn" data-tab="settings">Settings</button>
     </nav>
   </header>
@@ -578,8 +590,37 @@
       </div>
     </section>
 
-    <!-- USAGE & COST TAB -->
+    <!-- STATS (STREAK, FEEDBACK & USAGE) TAB -->
     <section id="tab-usage" class="panel">
+      <div class="card" style="margin-bottom: 14px;">
+        <div class="card-header">
+          <span class="section-title" style="margin:0;">🔥 Daily Reading Streak</span>
+          <button class="btn" id="btn-mark-today-read">✓ Mark Today Read</button>
+        </div>
+        <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:baseline;">
+          <div><strong style="font-size:24px;" id="streak-current">0</strong> <span class="timestamp">day streak</span></div>
+          <div><strong style="font-size:18px;" id="streak-best">0</strong> <span class="timestamp">best</span></div>
+          <div><strong style="font-size:18px;" id="streak-total">0</strong> <span class="timestamp">total days</span></div>
+        </div>
+        <div class="streak-dots" id="streak-dots"></div>
+      </div>
+
+      <div class="card" style="margin-bottom: 16px;">
+        <div class="card-header">
+          <span class="section-title" style="margin:0;">👍 Utility Feedback Insights</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;">
+          <div>
+            <div class="kpi-label">By Source (Curated vs Local vs Gemini)</div>
+            <div id="fb-by-source" class="timestamp"></div>
+          </div>
+          <div>
+            <div class="kpi-label">By Category</div>
+            <div id="fb-by-category" class="timestamp"></div>
+          </div>
+        </div>
+      </div>
+
       <div class="chips" id="usage-range-chips" style="margin-bottom: 12px;">
         <button class="chip" data-range="1d">24 Hours</button>
         <button class="chip" data-range="7d">7 Days</button>
@@ -715,7 +756,7 @@
       </div>
 
       <div class="card settings-group">
-        <h3>Desktop Widget</h3>
+        <h3>Desktop Widget &amp; Refresh Schedule</h3>
         <div class="form-row">
           <label for="setting-window-mode">Window Layer</label>
           <select id="setting-window-mode">
@@ -724,14 +765,42 @@
           </select>
         </div>
         <div class="form-row">
-          <label for="setting-interval">Auto-Rotate Interval</label>
-          <select id="setting-interval">
-            <option value="5">Every 5 minutes</option>
-            <option value="15">Every 15 minutes</option>
-            <option value="30">Every 30 minutes</option>
-            <option value="60">Every hour</option>
-            <option value="0">Manual only</option>
+          <label for="setting-refresh-mode">Refresh Mode</label>
+          <select id="setting-refresh-mode">
+            <option value="interval">Every Interval</option>
+            <option value="daily">Once Daily at Set Time</option>
+            <option value="times">Multiple Times a Day</option>
+            <option value="manual">Manual Only</option>
           </select>
+        </div>
+        <div id="sched-interval-row">
+          <div class="form-row">
+            <label for="setting-interval">Frequency</label>
+            <select id="setting-interval">
+              <option value="5">Every 5 minutes</option>
+              <option value="15">Every 15 minutes</option>
+              <option value="30">Every 30 minutes</option>
+              <option value="60">Every hour</option>
+              <option value="120">Every 2 hours</option>
+              <option value="240">Every 4 hours</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="setting-active-hours" /> Only rotate during active hours
+            </label>
+            <div class="inline-row">
+              <input type="text" id="setting-active-start" placeholder="07:00" />
+              <span class="timestamp">to</span>
+              <input type="text" id="setting-active-end" placeholder="21:00" />
+            </div>
+          </div>
+        </div>
+        <div id="sched-times-row" style="display:none;">
+          <div class="form-row">
+            <label for="setting-refresh-times" id="sched-times-label">Refresh Times (24h, comma-separated)</label>
+            <input type="text" id="setting-refresh-times" placeholder="08:00, 12:30, 17:30" />
+          </div>
         </div>
         <div class="actions">
           <button class="btn primary" id="btn-save-widget">Save Widget Settings</button>
@@ -798,6 +867,8 @@
     ollamaModels: [],
     usage: { totals: { localRequests: 0, localInputTokens: 0, localOutputTokens: 0, costSavedUsd: 0, geminiRequests: 0, geminiInputTokens: 0, geminiOutputTokens: 0, costSpentUsd: 0 }, events: [] },
     pricingTable: [],
+    tracker: { readToday: false, currentStreak: 0, bestStreak: 0, totalDays: 0, readIdsToday: [], last14Days: [] },
+    feedback: {},
     hasApiKey: false,
     activeTab: "history"
   };
@@ -936,11 +1007,15 @@
         if (d.coaching) {
           html += '<div class="note">💡 ' + esc(d.coaching) + '</div>';
         }
+        var fbTurnId = "turn-" + idx + "-" + (d.french || "").slice(0, 20);
+        var fbTurn = (state.feedback || {})[fbTurnId];
         html +=
           '<div class="actions">' +
             '<button class="btn" data-act="listen">🔊 Listen</button>' +
             '<button class="btn" data-act="slow">🐢 Slow</button>' +
             '<button class="btn" data-act="save">+ Save to Widget</button>' +
+            '<button class="btn vote-up' + (fbTurn && fbTurn.vote === "up" ? " active" : "") + '" data-act="up">👍</button>' +
+            '<button class="btn vote-down' + (fbTurn && fbTurn.vote === "down" ? " active" : "") + '" data-act="down">👎</button>' +
             (m.provider === "ollama" && m.turnRequest
               ? '<button class="btn ghost" data-act="retry-gemini">✨ Try with Gemini</button>'
               : '') +
@@ -963,6 +1038,12 @@
             },
             showNow: false
           });
+        };
+        b.querySelector('[data-act="up"]').onclick = function() {
+          sendToApp("voteFeedback", { id: fbTurnId, vote: "up", source: m.provider || "ollama", model: m.modelName || "", category: activeScenario || "Practice", french: d.french });
+        };
+        b.querySelector('[data-act="down"]').onclick = function() {
+          sendToApp("voteFeedback", { id: fbTurnId, vote: "down", source: m.provider || "ollama", model: m.modelName || "", category: activeScenario || "Practice", french: d.french });
         };
         var retryBtn = b.querySelector('[data-act="retry-gemini"]');
         if (retryBtn) {
@@ -1014,16 +1095,23 @@
       '<div class="english">' + esc(p.english) + '</div>';
     if (p.note) html += '<div class="note">💡 ' + esc(p.note) + '</div>';
 
+    var fb = (state.feedback || {})[p.id];
+    var readIds = (state.tracker && state.tracker.readIdsToday) || [];
+    var isReadToday = readIds.indexOf(p.id) !== -1;
+
     html += '<div class="actions">';
     html += '<button class="btn" data-action="listen">🔊 Listen</button>';
     html += '<button class="btn" data-action="slow">🐢 Slow</button>';
     if (opts.featured) {
       html += '<button class="btn primary" data-action="next">↻ Next Phrase</button>';
+      html += '<button class="btn' + (isReadToday ? " read-done" : "") + '" data-action="read">' + (isReadToday ? "✓ Read Today" : "Mark Read") + '</button>';
     } else {
       html += '<button class="btn" data-action="show">Show on Widget</button>';
     }
     html += '<button class="btn" data-action="practice">💬 Practice</button>';
     html += '<button class="btn fav' + (fav ? " is-fav" : "") + '" data-action="fav">' + (fav ? "★ Saved" : "☆ Favorite") + '</button>';
+    html += '<button class="btn vote-up' + (fb && fb.vote === "up" ? " active" : "") + '" data-action="up">👍</button>';
+    html += '<button class="btn vote-down' + (fb && fb.vote === "down" ? " active" : "") + '" data-action="down">👎</button>';
     if (custom && !opts.featured && opts.allowDelete) {
       html += '<button class="btn danger" data-action="delete">Delete</button>';
     }
@@ -1034,11 +1122,18 @@
     card.querySelector('[data-action="slow"]').onclick = function() { sendToApp("speak", { text: p.french, slow: true }); };
     if (opts.featured) {
       card.querySelector('[data-action="next"]').onclick = function() { sendToApp("nextPhrase"); };
+      card.querySelector('[data-action="read"]').onclick = function() { sendToApp("markRead", { id: p.id }); };
     } else {
       card.querySelector('[data-action="show"]').onclick = function() { sendToApp("showPhrase", { id: p.id }); };
     }
     card.querySelector('[data-action="practice"]').onclick = function() { startScenario("phrase", p); };
     card.querySelector('[data-action="fav"]').onclick = function() { sendToApp("toggleFavorite", { id: p.id }); };
+    card.querySelector('[data-action="up"]').onclick = function() {
+      sendToApp("voteFeedback", { id: p.id, vote: "up", source: custom ? "gemini" : "curated", category: p.category, french: p.french });
+    };
+    card.querySelector('[data-action="down"]').onclick = function() {
+      sendToApp("voteFeedback", { id: p.id, vote: "down", source: custom ? "gemini" : "curated", category: p.category, french: p.french });
+    };
     if (custom && !opts.featured && opts.allowDelete) {
       card.querySelector('[data-action="delete"]').onclick = function() { sendToApp("deleteCustomPhrase", { id: p.id }); };
     }
@@ -1161,9 +1256,18 @@
     document.getElementById("setting-model").value = state.prefs.geminiModel || "gemini-flash-lite-latest";
     document.getElementById("setting-voice").value = state.prefs.voice || "Amélie";
     document.getElementById("setting-window-mode").value = state.prefs.floating ? "floating" : "desktop";
+    var rMode = state.prefs.refreshMode || "interval";
+    document.getElementById("setting-refresh-mode").value = rMode;
     document.getElementById("setting-interval").value = String(
       typeof state.prefs.intervalMinutes === "number" ? state.prefs.intervalMinutes : 30
     );
+    document.getElementById("setting-active-hours").checked = Boolean(state.prefs.activeHoursEnabled);
+    document.getElementById("setting-active-start").value = state.prefs.activeStart || "07:00";
+    document.getElementById("setting-active-end").value = state.prefs.activeEnd || "21:00";
+    document.getElementById("setting-refresh-times").value = Array.isArray(state.prefs.refreshTimes)
+      ? state.prefs.refreshTimes.join(", ")
+      : "08:00, 12:30, 17:30";
+    updateScheduleVisibility();
     document.getElementById("setting-guidelines").value = state.prefs.guidelines || state.defaultGuidelines || "";
 
     var keyInput = document.getElementById("setting-api-key");
@@ -1207,7 +1311,59 @@
     return 0;
   }
 
+  function updateScheduleVisibility() {
+    var mode = document.getElementById("setting-refresh-mode").value;
+    document.getElementById("sched-interval-row").style.display = mode === "interval" ? "block" : "none";
+    document.getElementById("sched-times-row").style.display = (mode === "daily" || mode === "times") ? "block" : "none";
+    document.getElementById("sched-times-label").textContent = mode === "daily"
+      ? "Daily Refresh Time (24h, e.g. 08:00)"
+      : "Refresh Times (24h, comma-separated, e.g. 08:00, 12:30, 17:30)";
+  }
+
+  function renderTrackerAndFeedback() {
+    var tr = state.tracker || { readToday: false, currentStreak: 0, bestStreak: 0, totalDays: 0, last14Days: [] };
+    document.getElementById("streak-current").textContent = tr.currentStreak || 0;
+    document.getElementById("streak-best").textContent = tr.bestStreak || 0;
+    document.getElementById("streak-total").textContent = tr.totalDays || 0;
+    var readBtn = document.getElementById("btn-mark-today-read");
+    readBtn.textContent = tr.readToday ? "✓ Read Today" : "Mark Today Read";
+    readBtn.classList.toggle("read-done", Boolean(tr.readToday));
+
+    var dots = document.getElementById("streak-dots");
+    dots.innerHTML = "";
+    (tr.last14Days || []).forEach(function(d) {
+      var el = document.createElement("div");
+      el.className = "streak-dot" + (d.read ? " on" : "");
+      el.title = d.date + (d.read ? " — Read" : "");
+      dots.appendChild(el);
+    });
+
+    var fb = state.feedback || {};
+    var bySrc = {};
+    var byCat = {};
+    Object.keys(fb).forEach(function(k) {
+      var e = fb[k];
+      var s = e.source || "curated";
+      var c = e.category || "General";
+      if (!bySrc[s]) bySrc[s] = { up: 0, down: 0 };
+      if (!byCat[c]) byCat[c] = { up: 0, down: 0 };
+      if (e.vote === "up") { bySrc[s].up++; byCat[c].up++; }
+      else { bySrc[s].down++; byCat[c].down++; }
+    });
+
+    function fmtMap(map) {
+      var keys = Object.keys(map);
+      if (keys.length === 0) return "No ratings yet — click 👍 or 👎 on any phrase or Practice reply.";
+      return keys.map(function(k) {
+        return "<div><strong>" + esc(k) + "</strong>: 👍 " + map[k].up + " · 👎 " + map[k].down + "</div>";
+      }).join("");
+    }
+    document.getElementById("fb-by-source").innerHTML = fmtMap(bySrc);
+    document.getElementById("fb-by-category").innerHTML = fmtMap(byCat);
+  }
+
   function renderUsage() {
+    renderTrackerAndFeedback();
     var u = state.usage || { totals: {}, events: [] };
     var allEvents = u.events || [];
     var cutoff = getUsageRangeCutoffMs(usageRange);
@@ -1432,11 +1588,24 @@
     document.getElementById("setting-guidelines").value = state.defaultGuidelines || "";
     sendToApp("updateSettings", { guidelines: state.defaultGuidelines || "" });
   };
+  document.getElementById("setting-refresh-mode").onchange = updateScheduleVisibility;
+  document.getElementById("btn-mark-today-read").onclick = function() {
+    sendToApp("markRead", {});
+  };
   document.getElementById("btn-save-widget").onclick = function() {
+    var rawTimes = (document.getElementById("setting-refresh-times").value || "")
+      .split(",")
+      .map(function(s) { return s.trim(); })
+      .filter(function(s) { return /^\d{2}:\d{2}$/.test(s); });
     sendToApp("updateSettings", {
       voice: document.getElementById("setting-voice").value,
       floating: document.getElementById("setting-window-mode").value === "floating",
-      intervalMinutes: Number(document.getElementById("setting-interval").value)
+      refreshMode: document.getElementById("setting-refresh-mode").value,
+      intervalMinutes: Number(document.getElementById("setting-interval").value),
+      refreshTimes: rawTimes.length ? rawTimes : ["08:00"],
+      activeHoursEnabled: document.getElementById("setting-active-hours").checked,
+      activeStart: document.getElementById("setting-active-start").value.trim() || "07:00",
+      activeEnd: document.getElementById("setting-active-end").value.trim() || "21:00"
     });
   };
   document.getElementById("btn-reset-pos").onclick = function() {
