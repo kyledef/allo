@@ -194,6 +194,15 @@ function run(argv) {
     return $.NSMakeRect(0, 0, 1440, 900);
   }
 
+  var DEFAULT_GUIDELINES = [
+    "- Always use natural, warm Québec/Montreal French (déjeuner/dîner/souper, tuque, mitaines, fin de semaine, bienvenue, c'est correct, lâche pas).",
+    "- Keep each spoken turn short (1–2 sentences) so a busy parent can read and say it out loud right away.",
+    "- Always include simple English-friendly hyphenated phonetics (NEVER use IPA symbols).",
+    "- When the user replies in French, gently affirm and offer a light polish in the coaching field if helpful.",
+    "- When the user replies in English, show how to say it naturally in Québec French inside coaching and continue the scene.",
+    "- Always suggest 2–3 natural short replies with phonetics so the conversation keeps flowing."
+  ].join("\n");
+
   function defaultPrefs() {
     var vf = getVisibleScreenFrame();
     return {
@@ -202,8 +211,12 @@ function run(argv) {
       floating: false,
       intervalMinutes: 30,
       voice: "Amélie",
+      llmProvider: "ollama",
+      ollamaUrl: "http://127.0.0.1:11434",
+      ollamaModel: "gemma4:26b-nvfp4",
       geminiApiKey: "",
-      geminiModel: "gemini-2.5-flash"
+      geminiModel: "gemini-3.5-flash-lite",
+      guidelines: DEFAULT_GUIDELINES
     };
   }
 
@@ -213,6 +226,13 @@ function run(argv) {
     if (!raw) return defaults;
     try {
       var p = JSON.parse(raw);
+      var gm = (typeof p.geminiModel === "string" && p.geminiModel.trim())
+        ? p.geminiModel.trim()
+        : defaults.geminiModel;
+      // Migrate deprecated 2.5 models that return 404 for new keys
+      if (gm === "gemini-2.5-flash" || gm === "gemini-2.5-flash-lite") {
+        gm = "gemini-3.5-flash-lite";
+      }
       return {
         x: typeof p.x === "number" && isFinite(p.x) ? p.x : defaults.x,
         topY: typeof p.topY === "number" && isFinite(p.topY) ? p.topY : defaults.topY,
@@ -222,11 +242,12 @@ function run(argv) {
             ? p.intervalMinutes
             : defaults.intervalMinutes,
         voice: typeof p.voice === "string" && p.voice.trim() ? p.voice.trim() : defaults.voice,
+        llmProvider: (p.llmProvider === "gemini" || p.llmProvider === "ollama") ? p.llmProvider : defaults.llmProvider,
+        ollamaUrl: typeof p.ollamaUrl === "string" && p.ollamaUrl.trim() ? p.ollamaUrl.trim().replace(/\/+$/, "") : defaults.ollamaUrl,
+        ollamaModel: typeof p.ollamaModel === "string" && p.ollamaModel.trim() ? p.ollamaModel.trim() : defaults.ollamaModel,
         geminiApiKey: typeof p.geminiApiKey === "string" ? p.geminiApiKey.trim() : "",
-        geminiModel:
-          typeof p.geminiModel === "string" && p.geminiModel.trim()
-            ? p.geminiModel.trim()
-            : defaults.geminiModel
+        geminiModel: gm,
+        guidelines: typeof p.guidelines === "string" && p.guidelines.trim() ? p.guidelines : defaults.guidelines
       };
     } catch (e) {
       return defaults;
@@ -674,7 +695,9 @@ function run(argv) {
   var activeGeminiTask = null;
   var activeGeminiOutPipe = null;
   var activeGeminiTempBody = null;
-  var activeGeminiMode = "ask"; // "ask" | "test"
+  var activeGeminiMode = "chat"; // "chat" | "test" | "ollama_tags"
+  var activeLLMProvider = "ollama";
+  var ollamaModels = [];
 
   function syncMenuStates() {
     for (var i = 0; i < desktopMenuItems.length; i++) {
@@ -762,8 +785,14 @@ function run(argv) {
         floating: prefs.floating,
         intervalMinutes: prefs.intervalMinutes,
         voice: prefs.voice,
-        geminiModel: prefs.geminiModel
+        llmProvider: prefs.llmProvider,
+        ollamaUrl: prefs.ollamaUrl,
+        ollamaModel: prefs.ollamaModel,
+        geminiModel: prefs.geminiModel,
+        guidelines: prefs.guidelines
       },
+      defaultGuidelines: DEFAULT_GUIDELINES,
+      ollamaModels: ollamaModels,
       hasApiKey: Boolean(prefs.geminiApiKey && prefs.geminiApiKey.length > 0),
       activeTab: tabOverride || null,
       appVersion: appVersionInfo.version,
@@ -832,11 +861,14 @@ function run(argv) {
     if (webViewReady) {
       pushStateToWebView(activeTabOnOpen);
     }
+    if (ollamaModels.length === 0) {
+      fetchOllamaModelsAsync();
+    }
     app.activateIgnoringOtherApps(true);
     companionWindow.makeKeyAndOrderFront($());
   }
 
-  // ---- Async Gemini API via curl --config - (API key never in ps args) ----
+  // ---- Local Ollama + Gemini Cloud LLM Engine ----
   function cleanupGeminiTask() {
     if (activeGeminiTempBody) {
       try {
@@ -848,7 +880,36 @@ function run(argv) {
     activeGeminiOutPipe = null;
   }
 
-  function launchGeminiRequest(mode, apiKey, model, bodyObj) {
+  function fetchOllamaModelsAsync() {
+    if (selfTest || activeGeminiTask) return;
+    var url = (prefs.ollamaUrl || "http://127.0.0.1:11434").replace(/\/+$/, "") + "/api/tags";
+    var outPipe = $.NSPipe.pipe;
+    var task = $.NSTask.alloc.init;
+    task.launchPath = $("/usr/bin/curl");
+    task.arguments = $(["-sS", "--max-time", "3", url]);
+    task.standardOutput = outPipe;
+    task.standardError = outPipe;
+
+    activeGeminiMode = "ollama_tags";
+    activeLLMProvider = "ollama";
+    activeGeminiTask = task;
+    activeGeminiOutPipe = outPipe;
+    activeGeminiTempBody = null;
+
+    $.NSNotificationCenter.defaultCenter.addObserverSelectorNameObject(
+      controller,
+      "onGeminiTaskTerminated:",
+      $.NSTaskDidTerminateNotification,
+      task
+    );
+    try {
+      task.launch;
+    } catch (e) {
+      cleanupGeminiTask();
+    }
+  }
+
+  function launchCurlPost(mode, provider, endpoint, headers, bodyObj, timeoutSec) {
     if (activeGeminiTask && !activeGeminiTask.isNil()) {
       try {
         if (activeGeminiTask.isRunning) activeGeminiTask.terminate;
@@ -856,33 +917,29 @@ function run(argv) {
       cleanupGeminiTask();
     }
 
-    var safeModel = (model || "gemini-2.5-flash").trim();
-    var endpoint =
-      "https://generativelanguage.googleapis.com/v1beta/models/" +
-      safeModel +
-      ":generateContent";
-
     ensureDir(appSupportDir);
-    var tempBodyPath = appSupportDir + "/gemini_req_" + Date.now() + ".json";
+    var tempBodyPath = appSupportDir + "/llm_req_" + Date.now() + ".json";
     writeTextFile(tempBodyPath, JSON.stringify(bodyObj), true);
 
-    var configText =
-      'url = "' + endpoint + '"\n' +
-      'header = "Content-Type: application/json"\n' +
-      'header = "x-goog-api-key: ' + apiKey.replace(/["\\]/g, "") + '"\n' +
-      'request = "POST"\n' +
-      'data-binary = "@' + tempBodyPath + '"\n';
+    var configText = 'url = "' + endpoint + '"\n';
+    configText += 'header = "Content-Type: application/json"\n';
+    for (var i = 0; i < headers.length; i++) {
+      configText += 'header = "' + headers[i] + '"\n';
+    }
+    configText += 'request = "POST"\n';
+    configText += 'data-binary = "@' + tempBodyPath + '"\n';
 
     var inPipe = $.NSPipe.pipe;
     var outPipe = $.NSPipe.pipe;
     var task = $.NSTask.alloc.init;
     task.launchPath = $("/usr/bin/curl");
-    task.arguments = $(["-sS", "--max-time", "25", "--config", "-"]);
+    task.arguments = $(["-sS", "--max-time", String(timeoutSec || 45), "--config", "-"]);
     task.standardInput = inPipe;
     task.standardOutput = outPipe;
     task.standardError = outPipe;
 
     activeGeminiMode = mode;
+    activeLLMProvider = provider;
     activeGeminiTask = task;
     activeGeminiOutPipe = outPipe;
     activeGeminiTempBody = tempBodyPath;
@@ -902,69 +959,162 @@ function run(argv) {
       inPipe.fileHandleForWriting.closeFile;
     } catch (e) {
       cleanupGeminiTask();
-      sendEventToWebView({ type: "geminiError", message: "Failed to launch curl: " + String(e) });
+      sendEventToWebView({ type: "chatError", message: "Failed to launch curl: " + String(e) });
     }
   }
 
-  function handleAskGemini(query, context) {
-    var apiKey = prefs.geminiApiKey;
-    if (!apiKey) {
-      sendEventToWebView({
-        type: "geminiError",
-        message: "No Gemini API key configured. Add one in Settings or use Open in Gemini ↗."
-      });
+  function buildConversationSystemPrompt(scenario, starterPhrase) {
+    var sceneDesc = "General everyday French conversation practice with a warm coach.";
+    if (scenario === "after_school") {
+      sceneDesc = "Roleplay as the user's young daughter just coming home from French immersion school in Montreal.";
+    } else if (scenario === "cafe") {
+      sceneDesc = "Roleplay as a friendly barista at a neighborhood Montreal café or bakery.";
+    } else if (scenario === "winter_home") {
+      sceneDesc = "Roleplay as the user's young daughter getting ready for a snowy Montreal morning at home.";
+    } else if (scenario === "park_social") {
+      sceneDesc = "Roleplay as another friendly Montreal parent chatting at the park while the kids play.";
+    } else if (scenario === "phrase" && starterPhrase) {
+      sceneDesc = "Start a short, natural everyday roleplay built around this phrase: \"" +
+        starterPhrase.french + "\" (" + starterPhrase.english + ").";
+    }
+
+    return (
+      "You are a warm Montreal / Québec French conversation partner and coach for an English-speaking dad " +
+      "keeping up with his daughter in French immersion.\n" +
+      "SCENARIO: " + sceneDesc + "\n" +
+      "COACHING GUIDELINES:\n" + (prefs.guidelines || DEFAULT_GUIDELINES) + "\n\n" +
+      "Respond ONLY with a single valid JSON object matching this exact schema:\n" +
+      "{\n" +
+      '  "speaker": "Daughter | Barista | Montreal Parent | Coach",\n' +
+      '  "french": "Short natural Québec French line (1-2 sentences)",\n' +
+      '  "phonetic": "Simple English-friendly hyphenated pronunciation (NO IPA)",\n' +
+      '  "english": "Natural English meaning",\n' +
+      '  "coaching": "Brief optional tip or gentle polish on what the user said (or empty string)",\n' +
+      '  "suggestions": [\n' +
+      '    { "french": "Short reply idea", "phonetic": "hyphenated phonetic", "english": "meaning" }\n' +
+      "  ]\n" +
+      "}"
+    );
+  }
+
+  function runConversationTurn(payload) {
+    var systemPrompt = buildConversationSystemPrompt(payload.scenario, payload.starterPhrase);
+    var historyMsgs = Array.isArray(payload.messages) ? payload.messages : [];
+    var userText = String(payload.userMessage || "").trim();
+    if (!userText) {
+      userText = "Start the conversation naturally with one short opening line.";
+    }
+
+    var provider = prefs.llmProvider || "ollama";
+    sendEventToWebView({ type: "chatLoading", provider: provider });
+
+    if (provider === "ollama") {
+      var oUrl = (prefs.ollamaUrl || "http://127.0.0.1:11434").replace(/\/+$/, "") + "/api/chat";
+      var oModel = prefs.ollamaModel || "gemma4:26b-nvfp4";
+      var oMessages = [{ role: "system", content: systemPrompt }];
+      for (var i = 0; i < historyMsgs.length; i++) {
+        oMessages.push({
+          role: historyMsgs[i].role === "assistant" ? "assistant" : "user",
+          content: String(historyMsgs[i].content || "")
+        });
+      }
+      oMessages.push({ role: "user", content: userText });
+
+      launchCurlPost(
+        "chat",
+        "ollama",
+        oUrl,
+        [],
+        {
+          model: oModel,
+          stream: false,
+          think: false,
+          format: "json",
+          messages: oMessages
+        },
+        60
+      );
       return;
     }
 
-    var where = context === "daughter"
-      ? "talking at home or after school with my young daughter in French immersion"
-      : context === "montreal"
-        ? "out and about in Montreal (cafés, bakeries, shops, parks, metro)"
-        : "either with my daughter or out in Montreal";
+    // Gemini Cloud
+    var apiKey = prefs.geminiApiKey;
+    if (!apiKey) {
+      sendEventToWebView({
+        type: "chatError",
+        message: "No Gemini API key configured. Switch to Local Ollama or add a key in Settings."
+      });
+      return;
+    }
+    var gModel = prefs.geminiModel || "gemini-3.5-flash-lite";
+    var gUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + gModel + ":generateContent";
+    var gContents = [];
+    for (var j = 0; j < historyMsgs.length; j++) {
+      gContents.push({
+        role: historyMsgs[j].role === "assistant" ? "model" : "user",
+        parts: [{ text: String(historyMsgs[j].content || "") }]
+      });
+    }
+    gContents.push({ role: "user", parts: [{ text: userText }] });
 
-    var systemPrompt =
-      "You are a warm, practical Montreal / Québec French immersion coach for an English-speaking dad " +
-      "keeping up with his daughter in French immersion. Return a single JSON object with keys: " +
-      "french (natural Québec/Montreal French), " +
-      "phonetic (simple English-friendly hyphenated pronunciation), " +
-      "english (natural English meaning), " +
-      "category (one of: At Home, After School, Play & Feelings, Montreal Outings, Everyday Social), " +
-      "note (1 short helpful Québec/immersion tip), " +
-      "daughterReply (object with french, phonetic, english showing one natural reply he might hear).";
-
-    var bodyObj = {
-      systemInstruction: {
-        parts: [{ text: systemPrompt }]
-      },
-      contents: [
-        {
-          role: "user",
-          parts: [{ text: "How do I say: \"" + query + "\" (" + where + ")?" }]
+    launchCurlPost(
+      "chat",
+      "gemini",
+      gUrl,
+      ["x-goog-api-key: " + apiKey.replace(/["\\]/g, "")],
+      {
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: gContents,
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0.5
         }
-      ],
-      generationConfig: {
-        responseMimeType: "application/json",
-        temperature: 0.4
-      }
-    };
-
-    sendEventToWebView({ type: "geminiLoading" });
-    launchGeminiRequest("ask", apiKey, prefs.geminiModel, bodyObj);
+      },
+      25
+    );
   }
 
-  function handleTestGeminiKey(overrideKey, overrideModel) {
-    var apiKey = (overrideKey && overrideKey.trim()) ? overrideKey.trim() : prefs.geminiApiKey;
+  function handleTestLLMConnection(payload) {
+    var provider = (payload && payload.llmProvider) ? payload.llmProvider : prefs.llmProvider;
+    if (provider === "ollama") {
+      var oUrl = ((payload && payload.ollamaUrl) || prefs.ollamaUrl || "http://127.0.0.1:11434").replace(/\/+$/, "") + "/api/chat";
+      var oModel = (payload && payload.ollamaModel) || prefs.ollamaModel || "gemma4:26b-nvfp4";
+      sendEventToWebView({ type: "toast", message: "Testing local Ollama (" + oModel + ")…" });
+      launchCurlPost(
+        "test",
+        "ollama",
+        oUrl,
+        [],
+        {
+          model: oModel,
+          stream: false,
+          think: false,
+          messages: [{ role: "user", content: "Reply with the single word OK." }]
+        },
+        30
+      );
+      return;
+    }
+
+    var apiKey = (payload && payload.apiKey && payload.apiKey.trim()) ? payload.apiKey.trim() : prefs.geminiApiKey;
     if (!apiKey) {
       sendEventToWebView({ type: "toast", message: "Paste your Gemini API key first" });
       return;
     }
-    var model = (overrideModel && overrideModel.trim()) ? overrideModel.trim() : prefs.geminiModel;
-    var bodyObj = {
-      contents: [{ role: "user", parts: [{ text: "Reply with the single word OK." }] }],
-      generationConfig: { maxOutputTokens: 8 }
-    };
-    sendEventToWebView({ type: "toast", message: "Testing Gemini connection…" });
-    launchGeminiRequest("test", apiKey, model, bodyObj);
+    var gModel = (payload && payload.model && payload.model.trim()) ? payload.model.trim() : prefs.geminiModel;
+    var gUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + gModel + ":generateContent";
+    sendEventToWebView({ type: "toast", message: "Testing Gemini (" + gModel + ")…" });
+    launchCurlPost(
+      "test",
+      "gemini",
+      gUrl,
+      ["x-goog-api-key: " + apiKey.replace(/["\\]/g, "")],
+      {
+        contents: [{ role: "user", parts: [{ text: "Reply with the single word OK." }] }],
+        generationConfig: { maxOutputTokens: 8 }
+      },
+      15
+    );
   }
 
   function handleWebMessage(rawBody) {
@@ -1057,12 +1207,18 @@ function run(argv) {
         break;
       }
 
+      case "sendConversationTurn":
       case "askGemini":
-        handleAskGemini(String(payload.query || ""), String(payload.context || "daughter"));
+        runConversationTurn(payload);
         break;
 
+      case "refreshOllamaModels":
+        fetchOllamaModelsAsync();
+        break;
+
+      case "testLLMConnection":
       case "testGeminiKey":
-        handleTestGeminiKey(payload.apiKey, payload.model);
+        handleTestLLMConnection(payload);
         break;
 
       case "openInGemini": {
@@ -1087,6 +1243,18 @@ function run(argv) {
       }
 
       case "updateSettings": {
+        if (payload.llmProvider === "ollama" || payload.llmProvider === "gemini") {
+          prefs.llmProvider = payload.llmProvider;
+        }
+        if (typeof payload.ollamaUrl === "string" && payload.ollamaUrl.trim()) {
+          prefs.ollamaUrl = payload.ollamaUrl.trim().replace(/\/+$/, "");
+        }
+        if (typeof payload.ollamaModel === "string" && payload.ollamaModel.trim()) {
+          prefs.ollamaModel = payload.ollamaModel.trim();
+        }
+        if (typeof payload.guidelines === "string" && payload.guidelines.trim()) {
+          prefs.guidelines = payload.guidelines.trim();
+        }
         if (typeof payload.geminiApiKey === "string") {
           prefs.geminiApiKey = payload.geminiApiKey.trim();
         }
@@ -1380,14 +1548,30 @@ function run(argv) {
             } catch (e) {}
 
             var mode = activeGeminiMode;
+            var provider = activeLLMProvider;
             cleanupGeminiTask();
 
+            if (mode === "ollama_tags") {
+              try {
+                var tags = JSON.parse(rawOut);
+                if (tags && Array.isArray(tags.models)) {
+                  ollamaModels = tags.models.map(function (m) { return m.name; });
+                  if (ollamaModels.length > 0 && ollamaModels.indexOf(prefs.ollamaModel) === -1) {
+                    prefs.ollamaModel = ollamaModels[0];
+                    savePrefs();
+                  }
+                  pushStateToWebView();
+                }
+              } catch (e) {}
+              return;
+            }
+
             if (!rawOut || !rawOut.trim()) {
-              logEvent("WARN", "gemini_empty_response", { mode: mode });
+              logEvent("WARN", "llm_empty_response", { mode: mode, provider: provider });
               if (mode === "test") {
-                sendEventToWebView({ type: "toast", message: "No response from Gemini API" });
+                sendEventToWebView({ type: "toast", message: "No response from " + provider });
               } else {
-                sendEventToWebView({ type: "geminiError", message: "No response received from Gemini API." });
+                sendEventToWebView({ type: "chatError", message: "No response from " + provider + ". Is Ollama running?" });
               }
               return;
             }
@@ -1395,42 +1579,51 @@ function run(argv) {
             try {
               var json = JSON.parse(rawOut);
               if (json.error) {
-                var errMsg = json.error.message || "Gemini API error";
-                logEvent("ERROR", "gemini_api_error", { mode: mode, message: errMsg });
+                var errMsg = (typeof json.error === "string" ? json.error : json.error.message) || (provider + " error");
+                logEvent("ERROR", "llm_api_error", { mode: mode, provider: provider, message: errMsg });
                 if (mode === "test") {
-                  sendEventToWebView({ type: "toast", message: "API Error: " + errMsg });
+                  sendEventToWebView({ type: "toast", message: "Error: " + errMsg });
                 } else {
-                  sendEventToWebView({ type: "geminiError", message: errMsg });
+                  sendEventToWebView({ type: "chatError", message: errMsg });
                 }
                 return;
               }
-              var text =
-                json.candidates &&
-                json.candidates[0] &&
-                json.candidates[0].content &&
-                json.candidates[0].content.parts &&
-                json.candidates[0].content.parts[0] &&
-                json.candidates[0].content.parts[0].text;
+
+              var text = "";
+              if (provider === "ollama") {
+                text = json.message && json.message.content ? json.message.content : "";
+              } else {
+                text =
+                  json.candidates &&
+                  json.candidates[0] &&
+                  json.candidates[0].content &&
+                  json.candidates[0].content.parts &&
+                  json.candidates[0].content.parts[0] &&
+                  json.candidates[0].content.parts[0].text;
+              }
 
               if (mode === "test") {
-                logEvent("INFO", "gemini_test_ok", { model: prefs.geminiModel });
-                sendEventToWebView({ type: "toast", message: "Gemini API connected!" });
+                logEvent("INFO", "llm_test_ok", { provider: provider, model: provider === "ollama" ? prefs.ollamaModel : prefs.geminiModel });
+                sendEventToWebView({
+                  type: "toast",
+                  message: (provider === "ollama" ? "Ollama connected (" + prefs.ollamaModel + ")" : "Gemini connected (" + prefs.geminiModel + ")") + "!"
+                });
                 return;
               }
               if (!text) {
-                logEvent("WARN", "gemini_no_text", { mode: mode });
-                sendEventToWebView({ type: "geminiError", message: "Gemini returned an empty response." });
+                logEvent("WARN", "llm_no_text", { mode: mode, provider: provider });
+                sendEventToWebView({ type: "chatError", message: "Empty response from " + provider + "." });
                 return;
               }
-              var phraseObj = JSON.parse(text);
-              logEvent("INFO", "gemini_ask_ok", { category: phraseObj.category || "" });
-              sendEventToWebView({ type: "geminiResult", data: phraseObj });
+              var turnObj = JSON.parse(text);
+              logEvent("INFO", "chat_turn_ok", { provider: provider, speaker: turnObj.speaker || "" });
+              sendEventToWebView({ type: "chatReply", data: turnObj, provider: provider });
             } catch (e) {
-              logEvent("ERROR", "gemini_parse_error", { mode: mode, snippet: rawOut.slice(0, 180) });
+              logEvent("ERROR", "llm_parse_error", { mode: mode, provider: provider, snippet: rawOut.slice(0, 180) });
               if (mode === "test") {
-                sendEventToWebView({ type: "toast", message: "Gemini error: check your API key" });
+                sendEventToWebView({ type: "toast", message: "Connection failed: " + rawOut.slice(0, 90) });
               } else {
-                sendEventToWebView({ type: "geminiError", message: "Could not parse Gemini response: " + rawOut.slice(0, 180) });
+                sendEventToWebView({ type: "chatError", message: "Could not parse " + provider + " reply: " + rawOut.slice(0, 160) });
               }
             }
           });
@@ -1587,6 +1780,7 @@ function run(argv) {
     version: appVersionInfo.version,
     buildDate: appVersionInfo.buildDate,
     voice: prefs.voice,
+    llmProvider: prefs.llmProvider,
     phraseCount: builtInPhrases.length,
     customCount: customPhrases.length,
     syncActive: syncActive

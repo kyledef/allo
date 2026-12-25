@@ -46,9 +46,7 @@
     }
   }
 
-  * {
-    box-sizing: border-box;
-  }
+  * { box-sizing: border-box; }
 
   body {
     margin: 0;
@@ -67,7 +65,6 @@
     overflow: hidden;
   }
 
-  /* Top header + tabs */
   .topbar {
     display: flex;
     align-items: center;
@@ -89,10 +86,7 @@
     white-space: nowrap;
   }
 
-  .brand .flag {
-    font-size: 16px;
-  }
-
+  .brand .flag { font-size: 16px; }
   .brand .sub {
     font-weight: 450;
     font-size: 11.5px;
@@ -122,17 +116,13 @@
     white-space: nowrap;
   }
 
-  .tab-btn:hover {
-    color: var(--text);
-  }
-
+  .tab-btn:hover { color: var(--text); }
   .tab-btn.active {
     background: var(--surface);
     color: var(--text);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   }
 
-  /* Main scroll area */
   .content {
     flex: 1;
     overflow-y: auto;
@@ -141,15 +131,11 @@
 
   .panel {
     display: none;
-    max-width: 780px;
+    max-width: 790px;
     margin: 0 auto;
   }
+  .panel.active { display: block; }
 
-  .panel.active {
-    display: block;
-  }
-
-  /* Cards */
   .card {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -186,15 +172,8 @@
     border-radius: 999px;
   }
 
-  .badge.neutral {
-    color: var(--text-secondary);
-    background: var(--surface-subtle);
-  }
-
-  .badge.custom {
-    color: var(--success);
-    background: rgba(27, 127, 70, 0.12);
-  }
+  .badge.neutral { color: var(--text-secondary); background: var(--surface-subtle); }
+  .badge.custom { color: var(--success); background: rgba(27, 127, 70, 0.12); }
 
   .timestamp {
     font-size: 11.5px;
@@ -203,30 +182,23 @@
   }
 
   .french {
-    font-size: 19px;
+    font-size: 18.5px;
     font-weight: 650;
     letter-spacing: -0.015em;
     color: var(--text);
     margin: 2px 0 3px;
   }
-
-  .card.featured .french {
-    font-size: 22px;
-  }
+  .card.featured .french { font-size: 21.5px; }
 
   .phonetic {
     font-size: 13.5px;
     font-weight: 500;
     font-style: italic;
     color: var(--accent);
-    margin-bottom: 6px;
+    margin-bottom: 5px;
   }
 
-  .english {
-    font-size: 14px;
-    color: var(--text);
-    opacity: 0.9;
-  }
+  .english { font-size: 14px; color: var(--text); opacity: 0.9; }
 
   .note {
     margin-top: 8px;
@@ -241,7 +213,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    margin-top: 12px;
+    margin-top: 11px;
   }
 
   .btn {
@@ -259,56 +231,25 @@
     gap: 5px;
     transition: background 0.12s ease, border-color 0.12s ease;
   }
-
-  .btn:hover {
-    background: var(--surface-subtle);
-  }
-
-  .btn.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-  }
-
-  .btn.primary:hover {
-    background: var(--accent-hover);
-  }
-
-  .btn.ghost {
-    border-color: transparent;
-    background: transparent;
-    color: var(--text-secondary);
-  }
-
-  .btn.ghost:hover {
-    background: var(--surface-subtle);
-    color: var(--text);
-  }
-
-  .btn.danger {
-    color: var(--danger);
-    border-color: rgba(198, 40, 40, 0.28);
-  }
-
+  .btn:hover { background: var(--surface-subtle); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: var(--accent-hover); }
+  .btn.ghost { border-color: transparent; background: transparent; color: var(--text-secondary); }
+  .btn.ghost:hover { background: var(--surface-subtle); color: var(--text); }
+  .btn.danger { color: var(--danger); border-color: rgba(198, 40, 40, 0.28); }
   .btn.fav.is-fav {
     color: var(--gold);
     border-color: rgba(201, 138, 0, 0.35);
     background: rgba(240, 180, 41, 0.1);
   }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
-  .btn:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-
-  /* Section header */
   .section-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     margin: 4px 0 10px;
   }
-
   .section-title {
     font-size: 12px;
     font-weight: 650;
@@ -317,25 +258,10 @@
     color: var(--text-secondary);
   }
 
-  .phrase-list {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
+  .phrase-list { display: flex; flex-direction: column; gap: 10px; }
+  .empty { text-align: center; color: var(--text-tertiary); padding: 36px 16px; font-size: 13px; }
 
-  .empty {
-    text-align: center;
-    color: var(--text-tertiary);
-    padding: 36px 16px;
-    font-size: 13px;
-  }
-
-  /* Search & filter chips */
-  .search-row {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 10px;
-  }
+  .search-row { display: flex; gap: 8px; margin-bottom: 10px; }
 
   input[type="text"],
   input[type="password"],
@@ -351,26 +277,13 @@
     outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
-
-  input[type="text"]:focus,
-  input[type="password"]:focus,
-  textarea:focus,
-  select:focus {
+  input:focus, textarea:focus, select:focus {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
+  .search-input { flex: 1; }
 
-  .search-input {
-    flex: 1;
-  }
-
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 14px;
-  }
-
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
   .chip {
     border: 1px solid var(--border-strong);
     background: var(--surface);
@@ -383,57 +296,90 @@
     cursor: pointer;
     transition: all 0.12s ease;
   }
+  .chip:hover { color: var(--text); border-color: var(--accent); }
+  .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
-  .chip:hover {
+  /* Practice / Conversational Roleplay */
+  .scenario-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .scenario-card {
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    padding: 12px 13px;
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
     color: var(--text);
+    transition: border-color 0.14s ease, transform 0.1s ease, background 0.14s ease;
+  }
+  .scenario-card:hover {
     border-color: var(--accent);
+    background: var(--surface-accent);
+    transform: translateY(-1px);
+  }
+  .scenario-title { font-weight: 650; font-size: 13px; margin-bottom: 3px; }
+  .scenario-sub { font-size: 11.5px; color: var(--text-secondary); }
+
+  .chat-thread {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 12px;
   }
 
-  .chip.active {
+  .bubble-user {
+    align-self: flex-end;
+    max-width: 78%;
     background: var(--accent);
-    border-color: var(--accent);
     color: #fff;
+    padding: 9px 14px;
+    border-radius: 14px 14px 4px 14px;
+    font-size: 13.5px;
   }
 
-  /* Gemini tab */
-  .gemini-input {
+  .bubble-ai {
+    align-self: flex-start;
     width: 100%;
-    min-height: 76px;
-    resize: vertical;
-  }
-
-  .reply-box {
-    margin-top: 12px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: var(--surface-subtle);
+    background: var(--surface);
     border: 1px solid var(--border);
+    border-radius: 14px 14px 14px 4px;
+    padding: 13px 15px;
+    box-shadow: var(--shadow);
   }
 
-  .reply-label {
-    font-size: 10.5px;
-    font-weight: 650;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text-secondary);
-    margin-bottom: 4px;
+  .suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0 12px;
   }
 
-  .reply-french {
-    font-size: 14.5px;
-    font-weight: 600;
-  }
-
-  .reply-phonetic {
+  .suggestion-btn {
+    border: 1px solid var(--border-strong);
+    background: var(--surface-accent);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 6px 10px;
+    cursor: pointer;
+    font: inherit;
     font-size: 12px;
-    font-style: italic;
-    color: var(--accent);
+    text-align: left;
   }
+  .suggestion-btn:hover { border-color: var(--accent); }
+  .suggestion-btn .s-ph { display: block; font-size: 11px; font-style: italic; color: var(--accent); }
 
-  .reply-english {
-    font-size: 12.5px;
-    color: var(--text-secondary);
+  .composer {
+    display: flex;
+    gap: 8px;
+    align-items: center;
   }
+  .composer input { flex: 1; }
 
   .hint-box {
     margin-top: 10px;
@@ -444,15 +390,8 @@
     color: var(--text-secondary);
   }
 
-  .hint-box a {
-    color: var(--accent);
-    text-decoration: none;
-    cursor: pointer;
-    font-weight: 550;
-  }
-
   .error-box {
-    margin-top: 12px;
+    margin-top: 10px;
     padding: 10px 12px;
     border-radius: 10px;
     background: rgba(198, 40, 40, 0.08);
@@ -462,40 +401,14 @@
   }
 
   /* Settings */
-  .settings-group {
-    margin-bottom: 16px;
-  }
+  .settings-group { margin-bottom: 16px; }
+  .settings-group h3 { margin: 0 0 8px; font-size: 14px; font-weight: 650; }
+  .form-row { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+  .form-row label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  .inline-row { display: flex; gap: 8px; align-items: center; }
+  .inline-row input, .inline-row select { flex: 1; }
+  .guidelines-box { width: 100%; min-height: 125px; resize: vertical; font-size: 12.5px; line-height: 1.45; }
 
-  .settings-group h3 {
-    margin: 0 0 8px;
-    font-size: 14px;
-    font-weight: 650;
-  }
-
-  .form-row {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    margin-bottom: 12px;
-  }
-
-  .form-row label {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-secondary);
-  }
-
-  .inline-row {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-
-  .inline-row input {
-    flex: 1;
-  }
-
-  /* Toast */
   .toast {
     position: fixed;
     bottom: 18px;
@@ -513,11 +426,7 @@
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
     z-index: 100;
   }
-
-  .toast.show {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 </style>
 </head>
 <body>
@@ -531,7 +440,7 @@
     <nav class="tabs" role="tablist">
       <button class="tab-btn active" data-tab="history">History</button>
       <button class="tab-btn" data-tab="phrases">All Phrases</button>
-      <button class="tab-btn" data-tab="gemini">Ask Gemini</button>
+      <button class="tab-btn" data-tab="practice">Practice</button>
       <button class="tab-btn" data-tab="settings">Settings</button>
     </nav>
   </header>
@@ -556,67 +465,111 @@
       <div id="all-phrases-list" class="phrase-list"></div>
     </section>
 
-    <!-- ASK GEMINI TAB -->
-    <section id="tab-gemini" class="panel">
-      <div class="card">
-        <div class="card-header">
-          <span class="badge">✨ How do I say…?</span>
-          <span class="timestamp" id="gemini-mode-label">Ready</span>
+    <!-- PRACTICE (CONVERSATIONAL) TAB -->
+    <section id="tab-practice" class="panel">
+      <div class="card" style="margin-bottom: 14px;">
+        <div class="card-header" style="margin-bottom: 6px;">
+          <span class="badge" id="engine-badge">Local Ollama</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn ghost" id="btn-new-scene">New Scene</button>
+            <button class="btn ghost" id="btn-open-gemini-web">Open in Gemini ↗</button>
+          </div>
         </div>
-        <textarea id="gemini-query" class="gemini-input" placeholder="What do you want to say in French? (e.g. 'Can you put on your mittens?', 'Two hot chocolates to go')"></textarea>
-
-        <div class="chips" style="margin-top: 10px; margin-bottom: 10px;">
-          <button class="chip ctx-chip active" data-context="daughter">Talking to my daughter</button>
-          <button class="chip ctx-chip" data-context="montreal">Out in Montreal</button>
-          <button class="chip ctx-chip" data-context="either">Either</button>
+        <div style="font-size:12.5px;color:var(--text-secondary);">
+          Pick a real-life Montreal or home scene to practice a short back-and-forth conversation, guided by your coaching rules in <strong>Settings</strong>.
         </div>
-
-        <div class="chips" style="margin-bottom: 12px;">
-          <button class="chip example-chip" data-example="Can you put on your mittens?">Can you put on your mittens?</button>
-          <button class="chip example-chip" data-example="Two hot chocolates to go, please">Two hot chocolates to go</button>
-          <button class="chip example-chip" data-example="How was recess today?">How was recess today?</button>
-          <button class="chip example-chip" data-example="She's in French immersion">She's in French immersion</button>
-        </div>
-
-        <div class="actions" style="margin-top: 4px;">
-          <button class="btn primary" id="btn-ask-gemini">Ask Gemini</button>
-          <button class="btn" id="btn-open-gemini-web">Open in Gemini ↗</button>
-        </div>
-
-        <div id="gemini-nokey-hint" class="hint-box" style="display:none;">
-          No API key saved yet — <strong>Open in Gemini ↗</strong> copies a tailored Montreal &amp; parent–daughter prompt and opens Gemini in your browser for free. Want instant results right inside this app? <a id="link-goto-settings">Add a Gemini API key in Settings</a>.
-        </div>
-
-        <div id="gemini-error" class="error-box" style="display:none;"></div>
       </div>
 
-      <div id="gemini-result" style="margin-top: 14px;"></div>
+      <div id="scenario-picker" class="scenario-grid">
+        <button class="scenario-card" data-scenario="after_school">
+          <div class="scenario-title">🎒 After-School Pickup</div>
+          <div class="scenario-sub">Chat with your daughter about her day &amp; recess</div>
+        </button>
+        <button class="scenario-card" data-scenario="cafe">
+          <div class="scenario-title">☕ Montreal Café</div>
+          <div class="scenario-sub">Order hot chocolate, bagels &amp; pastries</div>
+        </button>
+        <button class="scenario-card" data-scenario="winter_home">
+          <div class="scenario-title">🧤 Snowy Morning</div>
+          <div class="scenario-sub">Tuque, mitaines &amp; getting out the door</div>
+        </button>
+        <button class="scenario-card" data-scenario="park_social">
+          <div class="scenario-title">🌳 Park &amp; Parents</div>
+          <div class="scenario-sub">Friendly small talk with Montreal locals</div>
+        </button>
+      </div>
+
+      <div id="chat-thread" class="chat-thread"></div>
+      <div id="chat-suggestions" class="suggestions"></div>
+      <div id="chat-error" class="error-box" style="display:none;"></div>
+
+      <div class="composer">
+        <input type="text" id="chat-input" placeholder="Reply in French or English… (Enter to send)" />
+        <button class="btn primary" id="btn-send-chat">Send</button>
+      </div>
     </section>
 
     <!-- SETTINGS TAB -->
     <section id="tab-settings" class="panel">
       <div class="card settings-group">
-        <h3>Gemini Integration</h3>
+        <h3>AI Engine (Local First)</h3>
         <div class="form-row">
-          <label for="setting-api-key">Gemini API Key (stored locally with 0600 permissions)</label>
-          <div class="inline-row">
-            <input type="password" id="setting-api-key" placeholder="AIza…" autocomplete="off" />
-            <button class="btn" id="btn-toggle-key">Show</button>
-          </div>
-          <span class="timestamp">
-            Get a free key at <a id="link-aistudio" style="color:var(--accent);cursor:pointer;text-decoration:underline;">aistudio.google.com/apikey</a>
-          </span>
-        </div>
-        <div class="form-row">
-          <label for="setting-model">Model</label>
-          <select id="setting-model">
-            <option value="gemini-2.5-flash">gemini-2.5-flash (Recommended)</option>
-            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Faster)</option>
+          <label for="setting-provider">Preferred Engine</label>
+          <select id="setting-provider">
+            <option value="ollama">Local Ollama (Default — Private &amp; Free)</option>
+            <option value="gemini">Gemini Cloud API</option>
           </select>
         </div>
+
+        <div id="ollama-settings">
+          <div class="form-row">
+            <label for="setting-ollama-url">Ollama URL</label>
+            <input type="text" id="setting-ollama-url" placeholder="http://127.0.0.1:11434" />
+          </div>
+          <div class="form-row">
+            <label for="setting-ollama-model">Local Model</label>
+            <div class="inline-row">
+              <select id="setting-ollama-model"></select>
+              <button class="btn" id="btn-refresh-ollama">Refresh</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="gemini-settings">
+          <div class="form-row">
+            <label for="setting-api-key">Gemini API Key (stored locally with 0600 permissions)</label>
+            <div class="inline-row">
+              <input type="password" id="setting-api-key" placeholder="AIza…" autocomplete="off" />
+              <button class="btn" id="btn-toggle-key">Show</button>
+            </div>
+            <span class="timestamp">
+              Get a free key at <a id="link-aistudio" style="color:var(--accent);cursor:pointer;text-decoration:underline;">aistudio.google.com/apikey</a>
+            </span>
+          </div>
+          <div class="form-row">
+            <label for="setting-model">Gemini Model</label>
+            <select id="setting-model">
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Recommended)</option>
+              <option value="gemini-3.5-flash">gemini-3.5-flash</option>
+            </select>
+          </div>
+        </div>
+
         <div class="actions">
-          <button class="btn primary" id="btn-save-gemini">Save Gemini Settings</button>
-          <button class="btn" id="btn-test-gemini">Test Connection</button>
+          <button class="btn primary" id="btn-save-ai">Save AI Settings</button>
+          <button class="btn" id="btn-test-ai">Test Connection</button>
+        </div>
+      </div>
+
+      <div class="card settings-group">
+        <h3>Conversational Coaching Guidelines</h3>
+        <div class="form-row" style="margin-bottom: 6px;">
+          <span class="timestamp">These rules guide every local Ollama or Gemini practice conversation.</span>
+          <textarea id="setting-guidelines" class="guidelines-box"></textarea>
+        </div>
+        <div class="actions" style="margin-top: 6px;">
+          <button class="btn primary" id="btn-save-guidelines">Save Guidelines</button>
+          <button class="btn" id="btn-reset-guidelines">Reset Default</button>
         </div>
       </div>
 
@@ -701,14 +654,26 @@
     phrases: [],
     customPhrases: [],
     favorites: [],
-    prefs: { floating: false, intervalMinutes: 30, voice: "Amélie", geminiModel: "gemini-2.5-flash" },
+    prefs: {
+      floating: false,
+      intervalMinutes: 30,
+      voice: "Amélie",
+      llmProvider: "ollama",
+      ollamaUrl: "http://127.0.0.1:11434",
+      ollamaModel: "gemma4:26b-nvfp4",
+      geminiModel: "gemini-3.5-flash-lite",
+      guidelines: ""
+    },
+    defaultGuidelines: "",
+    ollamaModels: [],
     hasApiKey: false,
     activeTab: "history"
   };
 
   var selectedCategory = "All";
-  var geminiContext = "daughter";
-  var lastGeminiResult = null;
+  var activeScenario = null;
+  var activeStarterPhrase = null;
+  var chatMessages = []; // { role: "user"|"assistant", content: string, data?: obj }
   var toastTimer = null;
 
   function sendToApp(type, payload) {
@@ -722,9 +687,7 @@
     el.textContent = msg;
     el.classList.add("show");
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function() {
-      el.classList.remove("show");
-    }, 2400);
+    toastTimer = setTimeout(function() { el.classList.remove("show"); }, 2400);
   }
 
   function esc(str) {
@@ -751,10 +714,7 @@
     return new Date(iso).toLocaleDateString();
   }
 
-  function isFavorite(id) {
-    return state.favorites.indexOf(id) !== -1;
-  }
-
+  function isFavorite(id) { return state.favorites.indexOf(id) !== -1; }
   function isCustom(id) {
     for (var i = 0; i < state.customPhrases.length; i++) {
       if (state.customPhrases[i].id === id) return true;
@@ -762,50 +722,130 @@
     return false;
   }
 
-  function buildGeminiPromptForPhrase(phrase) {
-    return (
-      "I'm an English-speaking parent in Montreal with a daughter in French immersion. " +
-      "Help me practice this natural Québec/Montreal French phrase:\n\n" +
-      "\"" + phrase.french + "\" (" + phrase.phonetic + ") — \"" + phrase.english + "\"\n\n" +
-      "Please share: 1) how to pronounce it smoothly, 2) 2–3 ways my daughter might reply with English-friendly phonetics, " +
-      "and 3) one quick follow-up I can say back."
-    );
-  }
-
-  function buildGeminiPromptForQuery(query, ctx) {
-    var where = ctx === "daughter"
-      ? "talking at home or after school with my young daughter in French immersion"
-      : ctx === "montreal"
-        ? "out and about in Montreal (cafés, shops, parks, metro)"
-        : "either with my French-immersion daughter or out in Montreal";
-    return (
-      "I'm an English-speaking dad keeping up with my daughter in French immersion in Montreal. " +
-      "I want to say: \"" + query + "\" (" + where + ").\n\n" +
-      "Please give me:\n" +
-      "1. The most natural Montreal / Québec French way to say it\n" +
-      "2. Simple English-friendly hyphenated phonetics\n" +
-      "3. Any quick Québec cultural or vocabulary tip\n" +
-      "4. One likely reply I might hear (with phonetics)."
-    );
-  }
-
   function switchTab(tabName) {
+    if (tabName === "gemini") tabName = "practice";
     state.activeTab = tabName;
-    var btns = document.querySelectorAll(".tab-btn");
-    for (var i = 0; i < btns.length; i++) {
-      btns[i].classList.toggle("active", btns[i].getAttribute("data-tab") === tabName);
-    }
-    var panels = document.querySelectorAll(".panel");
-    for (var j = 0; j < panels.length; j++) {
-      panels[j].classList.toggle("active", panels[j].id === "tab-" + tabName);
-    }
+    document.querySelectorAll(".tab-btn").forEach(function(b) {
+      b.classList.toggle("active", b.getAttribute("data-tab") === tabName);
+    });
+    document.querySelectorAll(".panel").forEach(function(p) {
+      p.classList.toggle("active", p.id === "tab-" + tabName);
+    });
+  }
+
+  function startScenario(scenario, starterPhrase) {
+    activeScenario = scenario;
+    activeStarterPhrase = starterPhrase || null;
+    chatMessages = [];
+    document.getElementById("chat-thread").innerHTML = "";
+    document.getElementById("chat-suggestions").innerHTML = "";
+    document.getElementById("chat-error").style.display = "none";
+    document.getElementById("scenario-picker").style.display = "none";
+    switchTab("practice");
+    sendToApp("sendConversationTurn", {
+      scenario: activeScenario,
+      starterPhrase: activeStarterPhrase,
+      messages: [],
+      userMessage: ""
+    });
+  }
+
+  function sendUserChatTurn(text) {
+    text = (text || "").trim();
+    if (!text) return;
+    if (!activeScenario) activeScenario = "free";
+    document.getElementById("scenario-picker").style.display = "none";
+    document.getElementById("chat-error").style.display = "none";
+    document.getElementById("chat-suggestions").innerHTML = "";
+    document.getElementById("chat-input").value = "";
+
+    var historyCopy = chatMessages.map(function(m) {
+      return { role: m.role, content: m.content };
+    });
+    chatMessages.push({ role: "user", content: text });
+    renderChatThread();
+
+    sendToApp("sendConversationTurn", {
+      scenario: activeScenario,
+      starterPhrase: activeStarterPhrase,
+      messages: historyCopy,
+      userMessage: text
+    });
+  }
+
+  function renderChatThread() {
+    var thread = document.getElementById("chat-thread");
+    thread.innerHTML = "";
+    chatMessages.forEach(function(m) {
+      if (m.role === "user") {
+        var u = document.createElement("div");
+        u.className = "bubble-user";
+        u.textContent = m.content;
+        thread.appendChild(u);
+      } else if (m.data) {
+        var d = m.data;
+        var b = document.createElement("div");
+        b.className = "bubble-ai";
+        var html =
+          '<div class="card-header" style="margin-bottom:4px;">' +
+            '<span class="badge">' + esc(d.speaker || "Coach") + '</span>' +
+          '</div>' +
+          '<div class="french" style="font-size:17.5px;">' + esc(d.french || "") + '</div>' +
+          '<div class="phonetic">' + esc(d.phonetic || "") + '</div>' +
+          '<div class="english">' + esc(d.english || "") + '</div>';
+        if (d.coaching) {
+          html += '<div class="note">💡 ' + esc(d.coaching) + '</div>';
+        }
+        html +=
+          '<div class="actions">' +
+            '<button class="btn" data-act="listen">🔊 Listen</button>' +
+            '<button class="btn" data-act="slow">🐢 Slow</button>' +
+            '<button class="btn" data-act="save">+ Save to Widget</button>' +
+          '</div>';
+        b.innerHTML = html;
+        b.querySelector('[data-act="listen"]').onclick = function() {
+          sendToApp("speak", { text: d.french, slow: false });
+        };
+        b.querySelector('[data-act="slow"]').onclick = function() {
+          sendToApp("speak", { text: d.french, slow: true });
+        };
+        b.querySelector('[data-act="save"]').onclick = function() {
+          sendToApp("saveCustomPhrase", {
+            phrase: {
+              french: d.french,
+              phonetic: d.phonetic,
+              english: d.english,
+              category: "Everyday Social",
+              note: d.coaching || "Saved from Practice conversation"
+            },
+            showNow: false
+          });
+        };
+        thread.appendChild(b);
+      }
+    });
+    var content = document.querySelector(".content");
+    if (content) content.scrollTop = content.scrollHeight;
+  }
+
+  function renderSuggestions(list) {
+    var el = document.getElementById("chat-suggestions");
+    el.innerHTML = "";
+    if (!Array.isArray(list) || list.length === 0) return;
+    list.forEach(function(s) {
+      if (!s || !s.french) return;
+      var btn = document.createElement("button");
+      btn.className = "suggestion-btn";
+      btn.innerHTML = '<strong>' + esc(s.french) + '</strong><span class="s-ph">' + esc(s.phonetic || "") + ' · ' + esc(s.english || "") + '</span>';
+      btn.onclick = function() { sendUserChatTurn(s.french); };
+      el.appendChild(btn);
+    });
   }
 
   function createPhraseCard(p, opts) {
     opts = opts || {};
     var card = document.createElement("div");
     card.className = "card" + (opts.featured ? " featured" : "");
-
     var fav = isFavorite(p.id);
     var custom = isCustom(p.id);
     var badgeLabel = opts.featured ? "On Desktop Now · " + p.category : p.category;
@@ -819,10 +859,7 @@
       '<div class="french">' + esc(p.french) + '</div>' +
       '<div class="phonetic">' + esc(p.phonetic) + '</div>' +
       '<div class="english">' + esc(p.english) + '</div>';
-
-    if (p.note) {
-      html += '<div class="note">💡 ' + esc(p.note) + '</div>';
-    }
+    if (p.note) html += '<div class="note">💡 ' + esc(p.note) + '</div>';
 
     html += '<div class="actions">';
     html += '<button class="btn" data-action="listen">🔊 Listen</button>';
@@ -832,51 +869,33 @@
     } else {
       html += '<button class="btn" data-action="show">Show on Widget</button>';
     }
+    html += '<button class="btn" data-action="practice">💬 Practice</button>';
     html += '<button class="btn fav' + (fav ? " is-fav" : "") + '" data-action="fav">' + (fav ? "★ Saved" : "☆ Favorite") + '</button>';
-    html += '<button class="btn ghost" data-action="gemini">✨ Gemini</button>';
     if (custom && !opts.featured && opts.allowDelete) {
       html += '<button class="btn danger" data-action="delete">Delete</button>';
     }
     html += '</div>';
 
     card.innerHTML = html;
-
-    card.querySelector('[data-action="listen"]').onclick = function() {
-      sendToApp("speak", { text: p.french, slow: false });
-    };
-    card.querySelector('[data-action="slow"]').onclick = function() {
-      sendToApp("speak", { text: p.french, slow: true });
-    };
+    card.querySelector('[data-action="listen"]').onclick = function() { sendToApp("speak", { text: p.french, slow: false }); };
+    card.querySelector('[data-action="slow"]').onclick = function() { sendToApp("speak", { text: p.french, slow: true }); };
     if (opts.featured) {
-      card.querySelector('[data-action="next"]').onclick = function() {
-        sendToApp("nextPhrase");
-      };
+      card.querySelector('[data-action="next"]').onclick = function() { sendToApp("nextPhrase"); };
     } else {
-      card.querySelector('[data-action="show"]').onclick = function() {
-        sendToApp("showPhrase", { id: p.id });
-      };
+      card.querySelector('[data-action="show"]').onclick = function() { sendToApp("showPhrase", { id: p.id }); };
     }
-    card.querySelector('[data-action="fav"]').onclick = function() {
-      sendToApp("toggleFavorite", { id: p.id });
-    };
-    card.querySelector('[data-action="gemini"]').onclick = function() {
-      sendToApp("openInGemini", { prompt: buildGeminiPromptForPhrase(p) });
-    };
+    card.querySelector('[data-action="practice"]').onclick = function() { startScenario("phrase", p); };
+    card.querySelector('[data-action="fav"]').onclick = function() { sendToApp("toggleFavorite", { id: p.id }); };
     if (custom && !opts.featured && opts.allowDelete) {
-      card.querySelector('[data-action="delete"]').onclick = function() {
-        sendToApp("deleteCustomPhrase", { id: p.id });
-      };
+      card.querySelector('[data-action="delete"]').onclick = function() { sendToApp("deleteCustomPhrase", { id: p.id }); };
     }
-
     return card;
   }
 
   function renderHistory() {
     var curEl = document.getElementById("current-phrase-card");
     curEl.innerHTML = "";
-    if (state.currentPhrase) {
-      curEl.appendChild(createPhraseCard(state.currentPhrase, { featured: true }));
-    }
+    if (state.currentPhrase) curEl.appendChild(createPhraseCard(state.currentPhrase, { featured: true }));
 
     var listEl = document.getElementById("history-list");
     listEl.innerHTML = "";
@@ -885,22 +904,43 @@
       listEl.innerHTML = '<div class="empty">No previous phrases yet. Click <strong>Next Phrase</strong> to start building your history.</div>';
       return;
     }
-    for (var i = 0; i < items.length; i++) {
-      var h = items[i];
+    items.forEach(function(h) {
       listEl.appendChild(createPhraseCard(h, { timestamp: formatRelativeTime(h.shownAt) }));
-    }
+    });
   }
 
   function renderCategoryChips() {
-    var cats = ["All", "Favorites", "My Custom", "At Home", "After School", "Play & Feelings", "Montreal Outings", "Everyday Social"];
+    var combined = (state.customPhrases || []).concat(state.phrases || []);
+    var counts = {};
+    combined.forEach(function(p) { counts[p.category] = (counts[p.category] || 0) + 1; });
+
+    var ordered = [
+      "Morning & Meals",
+      "Winter & Clothing",
+      "After School & Immersion",
+      "Bedtime & Comfort",
+      "Play, Parks & Feelings",
+      "Cafés & Restaurants",
+      "Getting Around Montreal",
+      "Everyday Social"
+    ];
+    var chips = [
+      { key: "All", label: "All (" + combined.length + ")" },
+      { key: "Favorites", label: "Favorites (" + state.favorites.length + ")" },
+      { key: "My Custom", label: "My Custom (" + state.customPhrases.length + ")" }
+    ];
+    ordered.forEach(function(cat) {
+      if (counts[cat]) chips.push({ key: cat, label: cat + " (" + counts[cat] + ")" });
+    });
+
     var el = document.getElementById("category-chips");
     el.innerHTML = "";
-    cats.forEach(function(cat) {
+    chips.forEach(function(c) {
       var b = document.createElement("button");
-      b.className = "chip" + (selectedCategory === cat ? " active" : "");
-      b.textContent = cat;
+      b.className = "chip" + (selectedCategory === c.key ? " active" : "");
+      b.textContent = c.label;
       b.onclick = function() {
-        selectedCategory = cat;
+        selectedCategory = c.key;
         renderCategoryChips();
         renderAllPhrases();
       };
@@ -931,102 +971,53 @@
       listEl.innerHTML = '<div class="empty">No matching phrases found.</div>';
       return;
     }
-
-    for (var i = 0; i < filtered.length; i++) {
-      listEl.appendChild(createPhraseCard(filtered[i], { allowDelete: true }));
-    }
+    filtered.forEach(function(p) { listEl.appendChild(createPhraseCard(p, { allowDelete: true })); });
   }
 
-  function renderGeminiState() {
-    var modeEl = document.getElementById("gemini-mode-label");
-    var hintEl = document.getElementById("gemini-nokey-hint");
-    var askBtn = document.getElementById("btn-ask-gemini");
-    if (state.hasApiKey) {
-      modeEl.textContent = "API Connected (" + (state.prefs.geminiModel || "gemini-2.5-flash") + ")";
-      hintEl.style.display = "none";
-      askBtn.classList.add("primary");
-      askBtn.textContent = "Ask Gemini";
-      document.getElementById("btn-open-gemini-web").classList.remove("primary");
+  function updateEngineBadge() {
+    var badge = document.getElementById("engine-badge");
+    if (state.prefs.llmProvider === "gemini") {
+      badge.textContent = "☁️ Gemini · " + (state.prefs.geminiModel || "gemini-3.5-flash-lite");
     } else {
-      modeEl.textContent = "Browser Fallback Mode";
-      hintEl.style.display = "block";
-      askBtn.classList.remove("primary");
-      askBtn.textContent = "Ask Gemini (needs key)";
-      document.getElementById("btn-open-gemini-web").classList.add("primary");
+      badge.textContent = "🖥️ Local Ollama · " + (state.prefs.ollamaModel || "gemma4:26b-nvfp4");
     }
-  }
-
-  function renderGeminiResult(res) {
-    lastGeminiResult = res;
-    document.getElementById("gemini-error").style.display = "none";
-    var wrap = document.getElementById("gemini-result");
-    wrap.innerHTML = "";
-    if (!res) return;
-
-    var card = document.createElement("div");
-    card.className = "card featured";
-    var html =
-      '<div class="card-header">' +
-        '<span class="badge">✨ Gemini · ' + esc(res.category || "Custom") + '</span>' +
-      '</div>' +
-      '<div class="french">' + esc(res.french) + '</div>' +
-      '<div class="phonetic">' + esc(res.phonetic) + '</div>' +
-      '<div class="english">' + esc(res.english) + '</div>';
-
-    if (res.note) {
-      html += '<div class="note">💡 ' + esc(res.note) + '</div>';
-    }
-
-    if (res.daughterReply && res.daughterReply.french) {
-      html +=
-        '<div class="reply-box">' +
-          '<div class="reply-label">Possible reply you might hear</div>' +
-          '<div class="reply-french">' + esc(res.daughterReply.french) + '</div>' +
-          '<div class="reply-phonetic">' + esc(res.daughterReply.phonetic || "") + '</div>' +
-          '<div class="reply-english">' + esc(res.daughterReply.english || "") + '</div>' +
-        '</div>';
-    }
-
-    html +=
-      '<div class="actions">' +
-        '<button class="btn" id="g-listen">🔊 Listen</button>' +
-        '<button class="btn" id="g-slow">🐢 Slow</button>' +
-        '<button class="btn primary" id="g-save">Save to My Phrases</button>' +
-        '<button class="btn" id="g-show">Show on Widget Now</button>' +
-      '</div>';
-
-    card.innerHTML = html;
-    wrap.appendChild(card);
-
-    document.getElementById("g-listen").onclick = function() {
-      sendToApp("speak", { text: res.french, slow: false });
-    };
-    document.getElementById("g-slow").onclick = function() {
-      sendToApp("speak", { text: res.french, slow: true });
-    };
-    document.getElementById("g-save").onclick = function() {
-      sendToApp("saveCustomPhrase", { phrase: res, showNow: false });
-    };
-    document.getElementById("g-show").onclick = function() {
-      sendToApp("saveCustomPhrase", { phrase: res, showNow: true });
-    };
   }
 
   function syncSettingsUI() {
-    document.getElementById("setting-model").value = state.prefs.geminiModel || "gemini-2.5-flash";
+    document.getElementById("setting-provider").value = state.prefs.llmProvider || "ollama";
+    document.getElementById("setting-ollama-url").value = state.prefs.ollamaUrl || "http://127.0.0.1:11434";
+
+    var sel = document.getElementById("setting-ollama-model");
+    var models = (state.ollamaModels && state.ollamaModels.length)
+      ? state.ollamaModels.slice()
+      : [state.prefs.ollamaModel || "gemma4:26b-nvfp4"];
+    if (state.prefs.ollamaModel && models.indexOf(state.prefs.ollamaModel) === -1) {
+      models.unshift(state.prefs.ollamaModel);
+    }
+    sel.innerHTML = "";
+    models.forEach(function(m) {
+      var opt = document.createElement("option");
+      opt.value = m;
+      opt.textContent = m;
+      sel.appendChild(opt);
+    });
+    sel.value = state.prefs.ollamaModel || models[0];
+
+    document.getElementById("setting-model").value = state.prefs.geminiModel || "gemini-3.5-flash-lite";
     document.getElementById("setting-voice").value = state.prefs.voice || "Amélie";
     document.getElementById("setting-window-mode").value = state.prefs.floating ? "floating" : "desktop";
     document.getElementById("setting-interval").value = String(
       typeof state.prefs.intervalMinutes === "number" ? state.prefs.intervalMinutes : 30
     );
+    document.getElementById("setting-guidelines").value = state.prefs.guidelines || state.defaultGuidelines || "";
+
     var keyInput = document.getElementById("setting-api-key");
     keyInput.placeholder = state.hasApiKey ? "Key saved (leave blank to keep)" : "AIza…";
+
     if (state.appVersion) {
       document.getElementById("brand-version").textContent = " · v" + state.appVersion;
       var verText = "French Phrase Companion v" + state.appVersion;
-      if (state.buildDate) {
-        verText += " (built " + state.buildDate + ")";
-      }
+      if (state.buildDate) verText += " (built " + state.buildDate + ")";
       document.getElementById("settings-version").textContent = verText;
     }
     if (state.sync) {
@@ -1035,135 +1026,128 @@
         : "iCloud Drive Sync: Local Only (iCloud Drive not found)";
       document.getElementById("sync-path-label").textContent = state.sync.dataDir || "";
     }
+    updateEngineBadge();
   }
 
-  // Incoming events from JXA
   window.__onAppEvent = function(event) {
     if (!event || !event.type) return;
     if (event.type === "state") {
       state = event.data;
-      if (state.activeTab) {
-        switchTab(state.activeTab);
-      }
+      if (state.activeTab) switchTab(state.activeTab);
       renderHistory();
       renderCategoryChips();
       renderAllPhrases();
-      renderGeminiState();
       syncSettingsUI();
-    } else if (event.type === "geminiLoading") {
-      var btn = document.getElementById("btn-ask-gemini");
+    } else if (event.type === "chatLoading") {
+      var btn = document.getElementById("btn-send-chat");
       btn.disabled = true;
-      btn.textContent = "Thinking…";
-      document.getElementById("gemini-error").style.display = "none";
-    } else if (event.type === "geminiResult") {
-      var btn2 = document.getElementById("btn-ask-gemini");
+      btn.textContent = event.provider === "ollama" ? "Thinking locally…" : "Thinking…";
+      document.getElementById("chat-error").style.display = "none";
+    } else if (event.type === "chatReply") {
+      var btn2 = document.getElementById("btn-send-chat");
       btn2.disabled = false;
-      renderGeminiState();
-      renderGeminiResult(event.data);
-    } else if (event.type === "geminiError") {
-      var btn3 = document.getElementById("btn-ask-gemini");
+      btn2.textContent = "Send";
+      var d = event.data || {};
+      chatMessages.push({
+        role: "assistant",
+        content: (d.french || "") + " — " + (d.english || ""),
+        data: d
+      });
+      renderChatThread();
+      renderSuggestions(d.suggestions || []);
+    } else if (event.type === "chatError") {
+      var btn3 = document.getElementById("btn-send-chat");
       btn3.disabled = false;
-      renderGeminiState();
-      var errEl = document.getElementById("gemini-error");
-      errEl.textContent = event.message || "Could not reach Gemini.";
+      btn3.textContent = "Send";
+      var errEl = document.getElementById("chat-error");
+      errEl.textContent = event.message || "Could not get a reply.";
       errEl.style.display = "block";
     } else if (event.type === "toast") {
       showToast(event.message || "");
     }
   };
 
-  // Wire up tabs
   document.querySelectorAll(".tab-btn").forEach(function(btn) {
-    btn.onclick = function() {
-      switchTab(btn.getAttribute("data-tab"));
-    };
+    btn.onclick = function() { switchTab(btn.getAttribute("data-tab")); };
   });
-
-  // Search
   document.getElementById("phrase-search").oninput = renderAllPhrases;
-
-  // Clear history
   document.getElementById("btn-clear-history").onclick = function() {
-    if (state.history.length === 0) return;
-    if (confirm("Clear all previously shown phrases from history?")) {
+    if (state.history.length > 0 && confirm("Clear all previously shown phrases from history?")) {
       sendToApp("clearHistory");
     }
   };
 
-  // Gemini context chips
-  document.querySelectorAll(".ctx-chip").forEach(function(chip) {
-    chip.onclick = function() {
-      geminiContext = chip.getAttribute("data-context");
-      document.querySelectorAll(".ctx-chip").forEach(function(c) {
-        c.classList.toggle("active", c === chip);
-      });
-    };
+  document.querySelectorAll(".scenario-card").forEach(function(sc) {
+    sc.onclick = function() { startScenario(sc.getAttribute("data-scenario")); };
   });
-
-  // Gemini example chips
-  document.querySelectorAll(".example-chip").forEach(function(chip) {
-    chip.onclick = function() {
-      document.getElementById("gemini-query").value = chip.getAttribute("data-example");
-    };
-  });
-
-  // Ask Gemini
-  document.getElementById("btn-ask-gemini").onclick = function() {
-    var q = (document.getElementById("gemini-query").value || "").trim();
-    if (!q) {
-      showToast("Type what you want to say first!");
-      return;
-    }
-    if (!state.hasApiKey) {
-      switchTab("settings");
-      showToast("Add your Gemini API key, or use Open in Gemini ↗");
-      return;
-    }
-    sendToApp("askGemini", { query: q, context: geminiContext });
+  document.getElementById("btn-new-scene").onclick = function() {
+    activeScenario = null;
+    activeStarterPhrase = null;
+    chatMessages = [];
+    document.getElementById("chat-thread").innerHTML = "";
+    document.getElementById("chat-suggestions").innerHTML = "";
+    document.getElementById("chat-error").style.display = "none";
+    document.getElementById("scenario-picker").style.display = "grid";
   };
-
-  // Open in Gemini browser fallback
+  document.getElementById("btn-send-chat").onclick = function() {
+    sendUserChatTurn(document.getElementById("chat-input").value);
+  };
+  document.getElementById("chat-input").addEventListener("keydown", function(e) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendUserChatTurn(this.value);
+    }
+  });
   document.getElementById("btn-open-gemini-web").onclick = function() {
-    var q = (document.getElementById("gemini-query").value || "").trim();
-    var prompt = q
-      ? buildGeminiPromptForQuery(q, geminiContext)
-      : "I'm an English-speaking parent in Montreal with a daughter in French immersion. Teach me 3 natural everyday Québec French phrases I can use with her today, with English-friendly phonetics.";
+    var prompt = "I'm an English-speaking parent in Montreal with a daughter in French immersion. " +
+      "Let's practice a short everyday Québec French conversation using these guidelines:\n" +
+      (state.prefs.guidelines || state.defaultGuidelines);
     sendToApp("openInGemini", { prompt: prompt });
-  };
-
-  document.getElementById("link-goto-settings").onclick = function() {
-    switchTab("settings");
   };
 
   document.getElementById("link-aistudio").onclick = function() {
     sendToApp("openURL", { url: "https://aistudio.google.com/apikey" });
   };
-
-  // Settings
   document.getElementById("btn-toggle-key").onclick = function() {
     var inp = document.getElementById("setting-api-key");
     var showing = inp.type === "text";
     inp.type = showing ? "password" : "text";
     this.textContent = showing ? "Show" : "Hide";
   };
-
-  document.getElementById("btn-save-gemini").onclick = function() {
+  document.getElementById("btn-refresh-ollama").onclick = function() {
+    sendToApp("refreshOllamaModels");
+    showToast("Refreshing local Ollama models…");
+  };
+  document.getElementById("btn-save-ai").onclick = function() {
+    var payload = {
+      llmProvider: document.getElementById("setting-provider").value,
+      ollamaUrl: document.getElementById("setting-ollama-url").value.trim(),
+      ollamaModel: document.getElementById("setting-ollama-model").value,
+      geminiModel: document.getElementById("setting-model").value
+    };
     var rawKey = (document.getElementById("setting-api-key").value || "").trim();
-    var model = document.getElementById("setting-model").value;
-    var payload = { geminiModel: model };
     if (rawKey) {
       payload.geminiApiKey = rawKey;
       document.getElementById("setting-api-key").value = "";
     }
     sendToApp("updateSettings", payload);
   };
-
-  document.getElementById("btn-test-gemini").onclick = function() {
-    var rawKey = (document.getElementById("setting-api-key").value || "").trim();
-    var model = document.getElementById("setting-model").value;
-    sendToApp("testGeminiKey", { apiKey: rawKey, model: model });
+  document.getElementById("btn-test-ai").onclick = function() {
+    sendToApp("testLLMConnection", {
+      llmProvider: document.getElementById("setting-provider").value,
+      ollamaUrl: document.getElementById("setting-ollama-url").value.trim(),
+      ollamaModel: document.getElementById("setting-ollama-model").value,
+      apiKey: (document.getElementById("setting-api-key").value || "").trim(),
+      model: document.getElementById("setting-model").value
+    });
   };
-
+  document.getElementById("btn-save-guidelines").onclick = function() {
+    sendToApp("updateSettings", { guidelines: document.getElementById("setting-guidelines").value.trim() });
+  };
+  document.getElementById("btn-reset-guidelines").onclick = function() {
+    document.getElementById("setting-guidelines").value = state.defaultGuidelines || "";
+    sendToApp("updateSettings", { guidelines: state.defaultGuidelines || "" });
+  };
   document.getElementById("btn-save-widget").onclick = function() {
     sendToApp("updateSettings", {
       voice: document.getElementById("setting-voice").value,
@@ -1171,21 +1155,13 @@
       intervalMinutes: Number(document.getElementById("setting-interval").value)
     });
   };
-
   document.getElementById("btn-reset-pos").onclick = function() {
     sendToApp("resetPosition");
     showToast("Widget position reset");
   };
+  document.getElementById("btn-open-sync").onclick = function() { sendToApp("openSyncFolder"); };
+  document.getElementById("btn-open-logs").onclick = function() { sendToApp("openLogsFolder"); };
 
-  document.getElementById("btn-open-logs").onclick = function() {
-    sendToApp("openLogsFolder");
-  };
-
-  document.getElementById("btn-open-sync").onclick = function() {
-    sendToApp("openSyncFolder");
-  };
-
-  // Forward unexpected frontend errors to the native app log
   window.onerror = function(message, source, line, col, err) {
     sendToApp("clientError", {
       kind: "onerror",
@@ -1205,7 +1181,6 @@
     });
   });
 
-  // Signal ready
   sendToApp("ready");
 </script>
 </body>
