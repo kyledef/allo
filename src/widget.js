@@ -118,6 +118,24 @@ function run(argv) {
     };
   }
 
+  var USAGE_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
+  var USAGE_MAX_EVENTS = 5000;
+
+  function pruneOldUsageEvents(events) {
+    if (!Array.isArray(events)) return [];
+    var cutoff = Date.now() - USAGE_RETENTION_MS;
+    var kept = [];
+    for (var i = 0; i < events.length; i++) {
+      var ev = events[i];
+      var ts = ev && ev.ts ? new Date(ev.ts).getTime() : 0;
+      if (!isNaN(ts) && ts >= cutoff) {
+        kept.push(ev);
+      }
+      if (kept.length >= USAGE_MAX_EVENTS) break;
+    }
+    return kept;
+  }
+
   function loadUsage() {
     if (selfTest) return emptyUsage();
     var raw = readTextFile(usagePath);
@@ -133,7 +151,7 @@ function run(argv) {
         }
       }
       if (u && Array.isArray(u.events)) {
-        base.events = u.events.slice(0, 200);
+        base.events = pruneOldUsageEvents(u.events);
       }
       return base;
     } catch (e) {
@@ -400,9 +418,7 @@ function run(argv) {
       mode: mode,
       fellBack: Boolean(fellBack)
     });
-    if (usage.events.length > 200) {
-      usage.events = usage.events.slice(0, 200);
-    }
+    usage.events = pruneOldUsageEvents(usage.events);
     saveUsage();
   }
 

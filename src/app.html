@@ -580,6 +580,13 @@
 
     <!-- USAGE & COST TAB -->
     <section id="tab-usage" class="panel">
+      <div class="chips" id="usage-range-chips" style="margin-bottom: 12px;">
+        <button class="chip" data-range="1d">24 Hours</button>
+        <button class="chip" data-range="7d">7 Days</button>
+        <button class="chip active" data-range="30d">30 Days</button>
+        <button class="chip" data-range="90d">3 Months</button>
+        <button class="chip" data-range="all">All Time</button>
+      </div>
       <div class="kpi-grid">
         <div class="kpi-card">
           <div class="kpi-label">Cost Saved (Local)</div>
@@ -624,7 +631,7 @@
       </div>
 
       <div class="section-head">
-        <span class="section-title">Recent Usage Activity</span>
+        <span class="section-title">Recent Usage Activity <span class="timestamp" style="text-transform:none;font-weight:400;letter-spacing:0;">(detailed logs kept 3 months)</span></span>
         <button class="btn ghost" id="btn-reset-usage">Reset Stats</button>
       </div>
       <div id="usage-events-list" class="phrase-list"></div>
@@ -1189,9 +1196,57 @@
     return Number(n || 0).toLocaleString();
   }
 
+  var usageRange = "30d";
+
+  function getUsageRangeCutoffMs(range) {
+    var DAY = 24 * 60 * 60 * 1000;
+    if (range === "1d") return Date.now() - DAY;
+    if (range === "7d") return Date.now() - 7 * DAY;
+    if (range === "30d") return Date.now() - 30 * DAY;
+    if (range === "90d") return Date.now() - 90 * DAY;
+    return 0;
+  }
+
   function renderUsage() {
     var u = state.usage || { totals: {}, events: [] };
-    var t = u.totals || {};
+    var allEvents = u.events || [];
+    var cutoff = getUsageRangeCutoffMs(usageRange);
+    var events = cutoff > 0
+      ? allEvents.filter(function(ev) {
+          var ts = ev && ev.ts ? new Date(ev.ts).getTime() : 0;
+          return !isNaN(ts) && ts >= cutoff;
+        })
+      : allEvents;
+
+    var t;
+    if (usageRange === "all") {
+      t = u.totals || {};
+    } else {
+      t = {
+        localRequests: 0,
+        localInputTokens: 0,
+        localOutputTokens: 0,
+        costSavedUsd: 0,
+        geminiRequests: 0,
+        geminiInputTokens: 0,
+        geminiOutputTokens: 0,
+        costSpentUsd: 0
+      };
+      events.forEach(function(ev) {
+        if (ev.kind === "saved") {
+          t.localRequests += 1;
+          t.localInputTokens += Number(ev.inputTokens || 0);
+          t.localOutputTokens += Number(ev.outputTokens || 0);
+          t.costSavedUsd += Number(ev.costUsd || 0);
+        } else {
+          t.geminiRequests += 1;
+          t.geminiInputTokens += Number(ev.inputTokens || 0);
+          t.geminiOutputTokens += Number(ev.outputTokens || 0);
+          t.costSpentUsd += Number(ev.costUsd || 0);
+        }
+      });
+    }
+
     var localTok = Number(t.localInputTokens || 0) + Number(t.localOutputTokens || 0);
     var gemTok = Number(t.geminiInputTokens || 0) + Number(t.geminiOutputTokens || 0);
     var totalIn = Number(t.localInputTokens || 0) + Number(t.geminiInputTokens || 0);
@@ -1222,9 +1277,8 @@
 
     var list = document.getElementById("usage-events-list");
     list.innerHTML = "";
-    var events = u.events || [];
     if (events.length === 0) {
-      list.innerHTML = '<div class="empty">No LLM turns recorded yet. Run a scene in <strong>Practice</strong> to start tracking tokens &amp; cost.</div>';
+      list.innerHTML = '<div class="empty">No LLM turns in this time range. Run a scene in <strong>Practice</strong> to start tracking tokens &amp; cost.</div>';
       return;
     }
     events.forEach(function(ev) {
@@ -1396,6 +1450,15 @@
       sendToApp("resetUsage");
     }
   };
+  document.querySelectorAll("#usage-range-chips .chip").forEach(function(chip) {
+    chip.onclick = function() {
+      usageRange = chip.getAttribute("data-range");
+      document.querySelectorAll("#usage-range-chips .chip").forEach(function(c) {
+        c.classList.toggle("active", c === chip);
+      });
+      renderUsage();
+    };
+  });
 
   window.onerror = function(message, source, line, col, err) {
     sendToApp("clientError", {
