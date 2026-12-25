@@ -6,13 +6,13 @@
 
 Repository: [github.com/kyledef/allo](https://github.com/kyledef/allo)
 
-A lightweight, **no-cost**, local-first Québec/Montreal French companion designed for an English-speaking parent keeping up with a daughter in French immersion.
+A lightweight, **no-cost**, local-first **Standard French** companion designed for a Canadian English-speaking parent keeping up with a daughter in French immersion. *(We use the friendly Canadian name **Allo**, while focusing strictly on Standard French rather than Québec/Montreal dialect.)*
 
 ## Platforms
 
 | Platform | Implementation | Local Capabilities | Sync |
 | :--- | :--- | :--- | :--- |
-| **macOS** | `platforms/macos/` — AppKit desktop widget + `WKWebView` companion app (`/Applications/Allo.app`) | `Amélie (fr_CA)` TTS, **Local Ollama** (`gemma4:26b-nvfp4`) → **`gemini-flash-lite-latest`** fallback | `iCloud Drive/Allo/` |
+| **macOS** | `platforms/macos/` — AppKit desktop widget + `WKWebView` companion app (`/Applications/Allo.app`) | `Thomas (fr_FR)` / `Amélie (fr_CA)` TTS, **Local Ollama** (`gemma4:26b-nvfp4`) → **`gemini-flash-lite-latest`** fallback | `iCloud Drive/Allo/` |
 | **iOS & iPadOS** | `platforms/ios/scriptable/Allo.js` — Scriptable Home Screen widget (free, no Xcode) | Native iOS `Speech.speak` TTS | `iCloud Drive/Allo/` |
 | **Android** | `platforms/android/` — DriveSync + widget roadmap | Native Android `fr-CA` TTS | `Google Drive/My Drive/Allo/` |
 
@@ -24,7 +24,7 @@ A lightweight, **no-cost**, local-first Québec/Montreal French companion design
 ├── MEMORY.md                # Design decisions, architecture & bug history
 ├── build.sh                 # Builds & installs Allo.app
 ├── shared/
-│   ├── data/phrases.json    # 100 curated Montreal & immersion phrases (8 categories)
+│   ├── data/phrases.json    # 100 curated everyday French immersion phrases (8 categories)
 │   ├── prompts/             # Default coaching guidelines & JSON schema
 │   ├── pricing/models.json  # Public Gemini API pricing & rolling aliases
 │   ├── schemas/             # Cross-platform sync & local file schemas

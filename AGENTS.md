@@ -6,7 +6,7 @@ This guide gives coding agents the exact layout, commands, and platform invarian
 - `VERSION` — single source of truth for semver (stamped into `Info.plist` and `version.json`).
 - `build.sh` — root wrapper calling `platforms/macos/build.sh "$@"`.
 - `shared/` — platform-agnostic assets & contracts:
-  - `data/phrases.json` — 100 curated Québec/Montreal & immersion phrases.
+  - `data/phrases.json` — 100 curated everyday French immersion phrases.
   - `prompts/coaching-guidelines.md` — default coaching guidelines & JSON schema.
   - `pricing/models.json` — public Gemini API pricing table & rolling aliases.
   - `schemas/sync-schemas.md` — shared file schemas.
@@ -43,4 +43,5 @@ open /Applications/Allo.app
 6. **Never share one `NSMenu` instance** between `statusItem.menu` and `effectView.menu`.
 7. **Always keep `app.mainMenu` with an Edit submenu** so Cmd+C / Cmd+V / Cmd+A work in `WKWebView`.
 8. **Secrets hygiene:** keep `prefs.json` at `chmod 600`, pass `x-goog-api-key` to `curl` via stdin `--config -`, never log raw API keys, never commit `prefs.json` or `.ips`/`.log` files.
-9. **Always bump `VERSION`** on meaningful changes, verify with `--self-test`, check `~/Library/Application Support/Allo/logs/app.log`, and commit cleanly.
+9. **Language standard:** Always teach **Standard French** (not Québec/Montreal dialect or regional slang), even though the app name **Allo** has a friendly Canadian touch.
+10. **Always bump `VERSION`** on meaningful changes, verify with `--self-test`, check `~/Library/Application Support/Allo/logs/app.log`, and commit cleanly.

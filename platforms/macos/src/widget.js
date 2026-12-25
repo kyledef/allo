@@ -391,11 +391,11 @@ function run(argv) {
   }
 
   var DEFAULT_GUIDELINES = [
-    "- Always use natural, warm Québec/Montreal French (déjeuner/dîner/souper, tuque, mitaines, fin de semaine, bienvenue, c'est correct, lâche pas).",
+    "- Always use natural, warm, everyday Standard French (avoid regional slang or dialect).",
     "- Keep each spoken turn short (1–2 sentences) so a busy parent can read and say it out loud right away.",
     "- Always include simple English-friendly hyphenated phonetics (NEVER use IPA symbols).",
     "- When the user replies in French, gently affirm and offer a light polish in the coaching field if helpful.",
-    "- When the user replies in English, show how to say it naturally in Québec French inside coaching and continue the scene.",
+    "- When the user replies in English, show how to say it naturally in Standard French inside coaching and continue the scene.",
     "- Always suggest 2–3 natural short replies with phonetics so the conversation keeps flowing."
   ].join("\n");
 
@@ -471,7 +471,9 @@ function run(argv) {
         ollamaModel: typeof p.ollamaModel === "string" && p.ollamaModel.trim() ? p.ollamaModel.trim() : defaults.ollamaModel,
         geminiApiKey: typeof p.geminiApiKey === "string" ? p.geminiApiKey.trim() : "",
         geminiModel: gm,
-        guidelines: typeof p.guidelines === "string" && p.guidelines.trim() ? p.guidelines : defaults.guidelines
+        guidelines: (typeof p.guidelines === "string" && p.guidelines.trim() && p.guidelines.indexOf("Québec/Montreal French") === -1)
+          ? p.guidelines
+          : defaults.guidelines
       };
     } catch (e) {
       return defaults;
@@ -1429,14 +1431,14 @@ function run(argv) {
     }
 
     return (
-      "You are a warm Montreal / Québec French conversation partner and coach for an English-speaking dad " +
+      "You are a warm Standard French conversation partner and coach for a Canadian English-speaking dad " +
       "keeping up with his daughter in French immersion.\n" +
       "SCENARIO: " + sceneDesc + "\n" +
       "COACHING GUIDELINES:\n" + (prefs.guidelines || DEFAULT_GUIDELINES) + "\n\n" +
       "Respond ONLY with a single valid JSON object matching this exact schema:\n" +
       "{\n" +
-      '  "speaker": "Daughter | Barista | Montreal Parent | Coach",\n' +
-      '  "french": "Short natural Québec French line (1-2 sentences)",\n' +
+      '  "speaker": "Daughter | Barista | Parent | Coach",\n' +
+      '  "french": "Short natural Standard French line (1-2 sentences)",\n' +
       '  "phonetic": "Simple English-friendly hyphenated pronunciation (NO IPA)",\n' +
       '  "english": "Natural English meaning",\n' +
       '  "coaching": "Brief optional tip or gentle polish on what the user said (or empty string)",\n' +

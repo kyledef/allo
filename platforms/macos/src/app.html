@@ -635,7 +635,7 @@
     <div class="brand">
       <img src="allo-icon.png" alt="Allo" style="width:22px;height:22px;border-radius:6px;display:block;" />
       <span>Allo</span>
-      <span class="sub">Montreal &amp; Immersion<span id="brand-version"></span></span>
+      <span class="sub">French Immersion<span id="brand-version"></span></span>
     </div>
     <nav class="tabs" role="tablist">
       <button class="tab-btn active" data-tab="history">History</button>
@@ -1297,7 +1297,7 @@
       ? "Running locally on " + (modelName || "Ollama")
       : "Calling Gemini Cloud (" + (modelName || "gemini-flash-lite-latest") + ")";
     document.getElementById("progress-steps").innerHTML =
-      '<div class="progress-step done">✓ Prepared Québec French prompt &amp; guidelines</div>' +
+      '<div class="progress-step done">✓ Prepared Standard French prompt &amp; guidelines</div>' +
       '<div class="progress-step active">⏳ Waiting for ' + (isLocal ? "Local Ollama" : "Gemini Cloud") + ' response…</div>' +
       '<div class="progress-step">○ Parsing reply &amp; multiple-choice options</div>';
     document.getElementById("progress-note").style.display = "none";
@@ -1948,8 +1948,8 @@
     }
   });
   document.getElementById("btn-open-gemini-web").onclick = function() {
-    var prompt = "I'm an English-speaking parent in Montreal with a daughter in French immersion. " +
-      "Let's practice a short everyday Québec French conversation using these guidelines:\n" +
+    var prompt = "I'm a Canadian English-speaking parent with a daughter in French immersion. " +
+      "Let's practice a short everyday Standard French conversation using these guidelines:\n" +
       (state.prefs.guidelines || state.defaultGuidelines);
     sendToApp("openInGemini", { prompt: prompt });
   };

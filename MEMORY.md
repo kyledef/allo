@@ -3,11 +3,11 @@
 Concise institutional memory so future sessions can pick up seamlessly without re-investigating solved problems.
 
 ## Product Purpose
-**Allo** is a lightweight desktop widget + companion app built for an English-speaking parent keeping up with a daughter in French immersion and everyday life in Montreal.
+**Allo** is a lightweight desktop widget + companion app built for a Canadian English-speaking parent keeping up with a daughter in French immersion. We use the Canadian-flavored name **Allo**, while focusing on **Standard French** (not Québec/Montreal dialect or regional slang).
 
 ## Key Architectural Decisions
 - **macOS Zero-Dependency Stack (JXA + AppKit + `WKWebView`):** No Xcode or third-party runtimes required on the Mac; self-contained `.app` bundle installed to `/Applications/Allo.app` with LaunchAgent `~/Library/LaunchAgents/com.kyledefreitas.Allo.plist`.
-- **Voice (`Amélie`, `fr_CA`):** Uses macOS built-in Québec French voice via `/usr/bin/say` (free, offline), with **Slow** (`-r 135`). Always speaks actual French text, never the English phonetic string.
+- **Voice (`fr_FR` / `fr_CA`):** Uses macOS built-in speech via `/usr/bin/say` (free, offline), with **Slow** (`-r 135`). Always speaks actual French text, never the English phonetic string.
 - **100-Phrase Curated Database + Guideline-Driven Practice:** Rather than relying on LLMs for static phrases, `shared/data/phrases.json` holds 100 vetted phrases across 8 categories. The LLM is reserved for **conversational Practice** guided by editable coaching rules, rendered as **tap-first multiple-choice cards (`A`/`B`/`C`)**.
 - **Local-First Hybrid LLM (`auto` mode):** Defaults to **Local Ollama** (`gemma4:26b-nvfp4`, `$0`, private) and automatically falls back to **`gemini-flash-lite-latest`** (rolling alias, lowest cloud cost) if Ollama is down or errors. Every local bubble also has a **✨ Try with Gemini** override. `qwen3:1.7b` was removed after testing showed weak phonetics and role flips.
 - **Sync Strategy:** Shared JSON files sync via **`iCloud Drive/Allo/`** (best for macOS + iOS/iPadOS Scriptable widgets). Per-Mac settings (`prefs.json`), telemetry, and logs stay local in `~/Library/Application Support/Allo/`.
