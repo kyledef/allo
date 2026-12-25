@@ -1,0 +1,29 @@
+{
+  "updated": "2026-12-25",
+  "currency": "USD",
+  "unit": "per_1m_tokens",
+  "localSavingsBenchmarkModel": "gemini-flash-lite-latest",
+  "models": [
+    {
+      "key": "flash-lite",
+      "alias": "gemini-flash-lite-latest",
+      "inputPer1M": 0.30,
+      "outputPer1M": 2.50,
+      "note": "Lowest cost & fastest · Default cloud fallback & local savings benchmark"
+    },
+    {
+      "key": "flash",
+      "alias": "gemini-flash-latest",
+      "inputPer1M": 0.75,
+      "outputPer1M": 3.75,
+      "note": "Intro rate through Dec 31, 2026 ($1.50 / $7.50 standard starting Jan 1, 2027)"
+    },
+    {
+      "key": "pro",
+      "alias": "gemini-pro-latest",
+      "inputPer1M": 2.00,
+      "outputPer1M": 12.00,
+      "note": "Prompts <= 200K tokens"
+    }
+  ]
+}
