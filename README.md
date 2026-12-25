@@ -1,4 +1,10 @@
+<p align="center">
+  <img src="assets/allo-icon-128.png" alt="Allo" width="84" height="84" />
+</p>
+
 # Allo
+
+Repository: [github.com/kyledef/allo](https://github.com/kyledef/allo)
 
 A lightweight, standalone macOS desktop widget and full companion app built with AppKit, `WKWebView`, and JXA (`osascript -l JavaScript`) — no Xcode or third-party installs required.
 

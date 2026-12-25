@@ -25,6 +25,8 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
   <string>Allo</string>
   <key>CFBundleDisplayName</key>
   <string>Allo</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
   <key>CFBundleVersion</key>
   <string>${APP_VERSION}</string>
   <key>CFBundleShortVersionString</key>
@@ -115,6 +117,12 @@ cp "$PROJECT_DIR/src/widget.js" "$RESOURCES_DIR/widget.js"
 cp "$PROJECT_DIR/src/app.html" "$RESOURCES_DIR/app.html"
 cp "$PROJECT_DIR/phrases.json" "$RESOURCES_DIR/phrases.json"
 cp "$PROJECT_DIR/ipad/Allo.js" "$RESOURCES_DIR/Allo-iPad.js"
+if [[ -f "$PROJECT_DIR/assets/AppIcon.icns" ]]; then
+  cp "$PROJECT_DIR/assets/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
+fi
+if [[ -f "$PROJECT_DIR/assets/allo-icon-128.png" ]]; then
+  cp "$PROJECT_DIR/assets/allo-icon-128.png" "$RESOURCES_DIR/allo-icon.png"
+fi
 printf '{"version":"%s","buildDate":"%s"}\n' "$APP_VERSION" "$BUILD_DATE" > "$RESOURCES_DIR/version.json"
 
 plutil -lint "$CONTENTS_DIR/Info.plist"
